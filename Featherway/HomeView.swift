@@ -13,6 +13,7 @@ struct HomeView: View {
     @State private var sightings: [URL] = []
     @State private var selectedBirdID: String?
     @State private var historySearch = ""
+    @State private var historyOldestFirst = false
     @State private var historyDay: Date?
     @State private var historyHole: Int?
     @State private var historyCourse: String?
@@ -77,6 +78,13 @@ struct HomeView: View {
                 historyDay = nil
                 historyHole = hole
                 historyCourse = course
+                selectedTab = .history
+                selectedPhoto = nil
+            } onOpenDayHistory: { date in
+                historySearch = ""
+                historyCourse = nil
+                historyHole = nil
+                historyDay = Calendar.current.startOfDay(for: date)
                 selectedTab = .history
                 selectedPhoto = nil
             } onOpenBirdGallery: {
@@ -325,6 +333,16 @@ struct HomeView: View {
                     .autocorrectionDisabled()
                     .submitLabel(.search)
                     .accessibilityLabel("Search History by bird name or field notes")
+                Menu {
+                    Picker("Sort History", selection: $historyOldestFirst) {
+                        Text("Newest first").tag(false)
+                        Text("Oldest first").tag(true)
+                    }
+                    .pickerStyle(.inline)
+                } label: {
+                    Label(historyOldestFirst ? "Oldest first" : "Newest first", systemImage: "arrow.up.arrow.down")
+                        .frame(minHeight: 44)
+                }
                 let query = historySearch.trimmingCharacters(in: .whitespacesAndNewlines)
                 let visible = sightings.filter { url in
                     let detail = details(for: url)
@@ -352,12 +370,16 @@ struct HomeView: View {
                 if visible.isEmpty {
                     ContentUnavailableView("No matching sightings", systemImage: "magnifyingglass")
                 }
-                ForEach(SightingDay.groups(for: visible)) { day in
+                let groups = SightingDay.groups(for: visible, calendar: calendar)
+                let dated = groups.filter { $0.id != nil }
+                let orderedDays = (historyOldestFirst ? Array(dated.reversed()) : dated)
+                    + groups.filter { $0.id == nil }
+                ForEach(orderedDays) { day in
                     Text(day.id?.formatted(date: .long, time: .omitted) ?? "Date unavailable")
                         .font(.system(.title3, design: .serif).weight(.medium))
                         .accessibilityAddTraits(.isHeader)
                         .padding(.top, 4)
-                    ForEach(day.photos, id: \.self) { url in
+                    ForEach(historyOldestFirst && day.id != nil ? Array(day.photos.reversed()) : day.photos, id: \.self) { url in
                         Button {
                             openPhoto(url)
                         } label: {

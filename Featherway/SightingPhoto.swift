@@ -137,6 +137,7 @@ struct SightingDetailView: View {
     let url: URL
     let onUpdate: (SightingDetails) -> Void
     let onOpenLocationHistory: (String?, Int?) -> Void
+    let onOpenDayHistory: (Date) -> Void
     let onOpenBirdGallery: () -> Void
     @State private var details: SightingDetails
     @State private var editing = false
@@ -151,10 +152,12 @@ struct SightingDetailView: View {
 
     init(url: URL, initial: SightingDetails, onUpdate: @escaping (SightingDetails) -> Void,
          onOpenLocationHistory: @escaping (String?, Int?) -> Void,
+         onOpenDayHistory: @escaping (Date) -> Void,
          onOpenBirdGallery: @escaping () -> Void) {
         self.url = url
         self.onUpdate = onUpdate
         self.onOpenLocationHistory = onOpenLocationHistory
+        self.onOpenDayHistory = onOpenDayHistory
         self.onOpenBirdGallery = onOpenBirdGallery
         _details = State(initialValue: initial)
     }
@@ -181,9 +184,19 @@ struct SightingDetailView: View {
                         .accessibilityAddTraits(.isHeader)
                 }
                 if let date = SightingFiles.savedAt(for: url) {
-                    Text(date.formatted(date: .long, time: .shortened))
+                    Button {
+                        onOpenDayHistory(date)
+                    } label: {
+                        HStack {
+                            Text(date.formatted(date: .long, time: .shortened))
+                            Image(systemName: "chevron.right")
+                                .font(.caption)
+                                .accessibilityHidden(true)
+                        }
                         .font(.subheadline)
-                        .foregroundStyle(HomeView.Palette.sage)
+                        .frame(minHeight: 44)
+                    }
+                    .accessibilityHint("Opens this day in History.")
                 }
                 if let location = details.location {
                     if !location.courseKey.isEmpty {
