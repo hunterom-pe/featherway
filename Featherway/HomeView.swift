@@ -12,6 +12,7 @@ struct HomeView: View {
 
     @State private var sightings: [URL] = []
     @State private var selectedBirdID: String?
+    @State private var historySearch = ""
     @State private var historyCourse: String?
     @State private var searchText = ""
     @State private var detailsByURL: [URL: SightingDetails] = [:]
@@ -70,6 +71,7 @@ struct HomeView: View {
                     self.selectedBirdID = nil
                 }
             } onOpenCourseHistory: { location in
+                historySearch = ""
                 historyCourse = location.courseKey
                 selectedTab = .history
                 selectedPhoto = nil
@@ -277,9 +279,28 @@ struct HomeView: View {
                         historyCourse = validSelection
                     }
                 }
-                let visible = selected.map { key in
-                    sightings.filter { detailsByURL[$0]?.location?.courseKey == key }
-                } ?? sightings
+                TextField("Search bird names", text: $historySearch)
+                    .textFieldStyle(.roundedBorder)
+                    .autocorrectionDisabled()
+                    .submitLabel(.search)
+                    .accessibilityLabel("Search History by bird name")
+                let query = historySearch.trimmingCharacters(in: .whitespacesAndNewlines)
+                let visible = sightings.filter { url in
+                    let detail = details(for: url)
+                    let matchesCourse = selected == nil || detail.location?.courseKey == selected
+                    return matchesCourse && (query.isEmpty ||
+                        (detail.name ?? "Unnamed sighting").localizedStandardContains(query))
+                }
+                if selected != nil || !historySearch.isEmpty {
+                    Button("Clear filters") {
+                        historySearch = ""
+                        historyCourse = nil
+                    }
+                    .frame(minHeight: 44)
+                }
+                if visible.isEmpty {
+                    ContentUnavailableView("No matching sightings", systemImage: "magnifyingglass")
+                }
                 ForEach(SightingDay.groups(for: visible)) { day in
                     Text(day.id?.formatted(date: .long, time: .omitted) ?? "Date unavailable")
                         .font(.system(.title3, design: .serif).weight(.medium))
