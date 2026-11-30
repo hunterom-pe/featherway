@@ -13,6 +13,7 @@ struct HomeView: View {
     @State private var sightings: [URL] = []
     @State private var selectedBirdID: String?
     @State private var historySearch = ""
+    @State private var historyHole: Int?
     @State private var historyCourse: String?
     @State private var searchText = ""
     @State private var detailsByURL: [URL: SightingDetails] = [:]
@@ -72,6 +73,7 @@ struct HomeView: View {
                 }
             } onOpenCourseHistory: { location in
                 historySearch = ""
+                historyHole = nil
                 historyCourse = location.courseKey
                 selectedTab = .history
                 selectedPhoto = nil
@@ -279,6 +281,13 @@ struct HomeView: View {
                         historyCourse = validSelection
                     }
                 }
+                Picker("Filter by hole", selection: $historyHole) {
+                    Text("All holes").tag(nil as Int?)
+                    ForEach(1...18, id: \.self) { hole in
+                        Text("Hole \(hole)").tag(Optional(hole))
+                    }
+                }
+                .pickerStyle(.menu)
                 TextField("Search bird names", text: $historySearch)
                     .textFieldStyle(.roundedBorder)
                     .autocorrectionDisabled()
@@ -288,13 +297,18 @@ struct HomeView: View {
                 let visible = sightings.filter { url in
                     let detail = details(for: url)
                     let matchesCourse = selected == nil || detail.location?.courseKey == selected
-                    return matchesCourse && (query.isEmpty ||
+                    let matchesHole = historyHole == nil || detail.location?.hole == historyHole
+                    return matchesCourse && matchesHole && (query.isEmpty ||
                         (detail.name ?? "Unnamed sighting").localizedStandardContains(query))
                 }
-                if selected != nil || !historySearch.isEmpty {
+                if selected != nil || historyHole != nil || !historySearch.isEmpty {
+                    Text(visible.count == 1 ? "1 matching sighting" : "\(visible.count) matching sightings")
+                        .font(.subheadline)
+                        .foregroundStyle(Palette.sage)
                     Button("Clear filters") {
                         historySearch = ""
                         historyCourse = nil
+                        historyHole = nil
                     }
                     .frame(minHeight: 44)
                 }
