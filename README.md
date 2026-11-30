@@ -12,6 +12,8 @@ The approved design references are in `references/`. The home mockup drives the 
 
 ## QA for this milestone
 
+- Save three photos under the same bird name. My Birds should show one card with three sightings. Open it to see all three photos, then check that History lists three individual sightings. Editing a name should move that photo to its current group.
+
 - Save a multiline field note with a new sighting. Reopen it, edit the note, and verify it after relaunch. Clear the note and check that the photo and other details remain.
 
 - In My Birds, search by part of a bird name and then by course. Open a result, edit its name, and check that the results update. Clear the search to show the whole collection.

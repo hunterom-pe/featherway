@@ -60,6 +60,30 @@ struct SightingDetails: Codable {
     }
 }
 
+struct BirdGroup: Identifiable {
+    let id: String
+    let name: String
+    let cover: URL
+    let photos: [URL]
+
+    static func groups(for sightings: [URL], details: [URL: SightingDetails]) -> [BirdGroup] {
+        func key(for url: URL) -> String {
+            let name = details[url]?.name ?? ""
+            return name.split(whereSeparator: { $0.isWhitespace })
+                .joined(separator: " ").lowercased()
+        }
+
+        let photosByName = Dictionary(grouping: sightings, by: key)
+        var seen = Set<String>()
+        return sightings.compactMap { photo in
+            let id = key(for: photo)
+            guard seen.insert(id).inserted, let photos = photosByName[id] else { return nil }
+            return BirdGroup(id: id, name: details[photo]?.name ?? "Unnamed sightings",
+                             cover: photo, photos: photos)
+        }
+    }
+}
+
 struct SightingFiles {
     let directory: URL
 

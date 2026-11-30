@@ -12,6 +12,7 @@ struct HomeView: View {
     @State private var showingCamera = false
 
     @State private var sightings: [URL] = []
+    @State private var selectedBirdID: String?
     @State private var searchText = ""
     @State private var detailsByURL: [URL: SightingDetails] = [:]
     @State private var selectedPhoto: SavedPhoto?
@@ -30,7 +31,13 @@ struct HomeView: View {
 
                 switch selectedTab {
                 case .home: homeContent
-                case .myBirds: myBirds
+                case .myBirds:
+                    let groups = BirdGroup.groups(for: sightings, details: detailsByURL)
+                    if let group = groups.first(where: { $0.id == selectedBirdID }) {
+                        birdGallery(group)
+                    } else {
+                        myBirds(groups)
+                    }
                 case .history: history
                 }
             }
@@ -39,6 +46,7 @@ struct HomeView: View {
             .padding(.bottom, 12)
         }
         .id(selectedTab)
+        .id(selectedTab == .myBirds ? selectedBirdID : nil)
         .scrollIndicators(.hidden)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             tabBar
@@ -57,6 +65,10 @@ struct HomeView: View {
         .sheet(item: $selectedPhoto) { photo in
             SightingDetailView(url: photo.id, initial: photo.details) { updated in
                 detailsByURL[photo.id] = updated
+                if let selectedBirdID,
+                   !BirdGroup.groups(for: sightings, details: detailsByURL).contains(where: { $0.id == selectedBirdID }) {
+                    self.selectedBirdID = nil
+                }
             }
         }
         .sheet(isPresented: $showingRound) {
@@ -131,7 +143,7 @@ struct HomeView: View {
         showingRound = false
     }
 
-    private var myBirds: some View {
+    private func myBirds(_ groups: [BirdGroup]) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("My Birds")
                 .font(.system(.largeTitle, design: .serif))
@@ -167,26 +179,64 @@ struct HomeView: View {
                 .background(Palette.stone.opacity(0.48), in: .rect(cornerRadius: 12))
 
                 let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-                let results = query.isEmpty ? sightings : sightings.filter { details(for: $0).matches(query) }
+                let results = query.isEmpty ? groups : groups.filter { group in
+                    group.photos.contains { details(for: $0).matches(query) }
+                }
                 if results.isEmpty {
                     ContentUnavailableView("No matching sightings", systemImage: "magnifyingglass",
                         description: Text("Try another bird name or course."))
                 } else {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 12)], spacing: 16) {
-                        ForEach(results, id: \.self) { url in
+                        ForEach(results) { group in
                             Button {
-                                openPhoto(url)
+                                selectedBirdID = group.id
                             } label: {
                                 VStack(alignment: .leading, spacing: 6) {
-                                    thumbnail(url)
-                                    Text(verbatim: details(for: url).name ?? "Unnamed sighting")
+                                    thumbnail(group.cover)
+                                    Text(verbatim: group.name)
                                         .font(.system(.headline, design: .serif))
                                         .multilineTextAlignment(.leading)
+                                    Text(group.photos.count == 1 ? "1 sighting" : "\(group.photos.count) sightings")
+                                        .font(.caption)
+                                        .foregroundStyle(Palette.sage)
                                 }
                             }
                             .buttonStyle(.plain)
                         }
                     }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func birdGallery(_ group: BirdGroup) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Button {
+                selectedBirdID = nil
+            } label: {
+                Label("My Birds", systemImage: "chevron.left")
+                    .frame(minHeight: 44)
+            }
+            Text(verbatim: group.name)
+                .font(.system(.largeTitle, design: .serif))
+                .accessibilityAddTraits(.isHeader)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 12)], spacing: 16) {
+                ForEach(group.photos, id: \.self) { url in
+                    Button {
+                        openPhoto(url)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 6) {
+                            thumbnail(url)
+                            if let date = SightingFiles.savedAt(for: url) {
+                                Text(date.formatted(date: .abbreviated, time: .shortened))
+                                    .font(.caption)
+                            } else {
+                                Text("View sighting").font(.caption)
+                            }
+                        }
+                    }
+                    .buttonStyle(.plain)
                 }
             }
         }
@@ -465,7 +515,7 @@ struct HomeView: View {
     private var tabBar: some View {
         HStack(spacing: 0) {
             tabItem("Home", icon: "house", selected: selectedTab == .home) { selectedTab = .home }
-            tabItem("My Birds", icon: "bird", selected: selectedTab == .myBirds) { selectedTab = .myBirds }
+            tabItem("My Birds", icon: "bird", selected: selectedTab == .myBirds) { selectedBirdID = nil; selectedTab = .myBirds }
             tabItem("History", icon: "flag", selected: selectedTab == .history) { selectedTab = .history }
         }
         .padding(.horizontal, 10)
