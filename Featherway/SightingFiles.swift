@@ -165,6 +165,20 @@ struct SightingFiles {
         return Date(timeIntervalSince1970: Double(milliseconds) / 1000)
     }
 
+    static func delete(_ photo: URL) throws {
+        let files = FileManager.default
+        let folder = photo.deletingLastPathComponent()
+        let packaged = folder.pathExtension == "sighting"
+        let source = packaged ? folder : photo
+        let removed = source.deletingLastPathComponent().appending(path: ".removed-" + UUID().uuidString)
+        // Move the entry out of the visible collection before cleaning up its files.
+        try files.moveItem(at: source, to: removed)
+        if !packaged {
+            try? files.removeItem(at: detailsURL(for: photo))
+        }
+        try? files.removeItem(at: removed)
+    }
+
     static func update(_ details: SightingDetails, for photo: URL) throws {
         guard FileManager.default.fileExists(atPath: photo.path) else {
             throw CocoaError(.fileNoSuchFile)

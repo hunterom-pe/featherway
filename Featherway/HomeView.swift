@@ -94,6 +94,14 @@ struct HomeView: View {
                    !BirdGroup.groups(for: sightings, details: detailsByURL).contains(where: { $0.id == selectedBirdID }) {
                     self.selectedBirdID = nil
                 }
+            } onDelete: {
+                sightings.removeAll { $0 == photo.id }
+                detailsByURL.removeValue(forKey: photo.id)
+                if let selectedBirdID,
+                   !BirdGroup.groups(for: sightings, details: detailsByURL).contains(where: { $0.id == selectedBirdID }) {
+                    self.selectedBirdID = nil
+                }
+                selectedPhoto = nil
             } onOpenLocationHistory: { course, hole in
                 historySearch = ""
                 historyDay = nil

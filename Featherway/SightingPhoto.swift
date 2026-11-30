@@ -136,6 +136,7 @@ struct SightingDetailView: View {
     @Environment(\.dismiss) private var dismiss
     let url: URL
     let onUpdate: (SightingDetails) -> Void
+    let onDelete: () -> Void
     let onOpenLocationHistory: (String?, Int?) -> Void
     let onOpenDayHistory: (Date) -> Void
     let onOpenBirdGallery: () -> Void
@@ -146,16 +147,20 @@ struct SightingDetailView: View {
     @State private var course = ""
     @State private var hole: Int?
     @State private var saveFailed = false
+    @State private var confirmingDelete = false
+    @State private var deleteFailed = false
     @State private var shareCard: SightingShareCard?
     @State private var preparingCard = false
     @State private var shareFailed = false
 
     init(url: URL, initial: SightingDetails, onUpdate: @escaping (SightingDetails) -> Void,
+         onDelete: @escaping () -> Void,
          onOpenLocationHistory: @escaping (String?, Int?) -> Void,
          onOpenDayHistory: @escaping (Date) -> Void,
          onOpenBirdGallery: @escaping () -> Void) {
         self.url = url
         self.onUpdate = onUpdate
+        self.onDelete = onDelete
         self.onOpenLocationHistory = onOpenLocationHistory
         self.onOpenDayHistory = onOpenDayHistory
         self.onOpenBirdGallery = onOpenBirdGallery
@@ -266,9 +271,37 @@ struct SightingDetailView: View {
                         editing = true
                     }
                 }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button("Delete Sighting", systemImage: "trash", role: .destructive) {
+                            confirmingDelete = true
+                        }
+                    } label: {
+                        Label("More sighting actions", systemImage: "ellipsis.circle")
+                    }
+                    .disabled(preparingCard)
+                }
             }
         }
         .tint(HomeView.Palette.forest)
+        .confirmationDialog("Delete this sighting?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+            Button("Delete Sighting", role: .destructive) {
+                do {
+                    try SightingFiles.delete(url)
+                    onDelete()
+                } catch {
+                    deleteFailed = true
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This permanently removes the photo and its saved details from Featherway.")
+        }
+        .alert("Couldn’t delete the sighting", isPresented: $deleteFailed) {
+            Button("OK") {}
+        } message: {
+            Text("Try again from the sighting.")
+        }
         .sheet(item: $shareCard) { card in
             NavigationStack {
                 VStack(spacing: 16) {
