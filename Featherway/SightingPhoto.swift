@@ -1,5 +1,6 @@
 import ImageIO
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct SightingPhoto: View {
     let url: URL
@@ -29,7 +30,7 @@ struct SightingPhoto: View {
         }
     }
 
-    private static func load(_ url: URL, maximumSize: Int) async -> UIImage? {
+    fileprivate static func load(_ url: URL, maximumSize: Int) async -> UIImage? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
@@ -120,6 +121,17 @@ private final class PhotoScrollView: UIScrollView, UIScrollViewDelegate {
     }
 }
 
+private struct SightingShareCard: Identifiable, Transferable {
+    let id = UUID()
+    let image: UIImage
+    let jpeg: Data
+
+    static var transferRepresentation: some TransferRepresentation {
+        DataRepresentation(exportedContentType: .jpeg) { card in card.jpeg }
+            .suggestedFileName("Featherway Sighting")
+    }
+}
+
 struct SightingDetailView: View {
     @Environment(\.dismiss) private var dismiss
     let url: URL
@@ -133,6 +145,9 @@ struct SightingDetailView: View {
     @State private var course = ""
     @State private var hole: Int?
     @State private var saveFailed = false
+    @State private var shareCard: SightingShareCard?
+    @State private var preparingCard = false
+    @State private var shareFailed = false
 
     init(url: URL, initial: SightingDetails, onUpdate: @escaping (SightingDetails) -> Void,
          onOpenCourseHistory: @escaping (SightingLocation) -> Void,
@@ -207,9 +222,13 @@ struct SightingDetailView: View {
             .background(HomeView.Palette.ivory)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    ShareLink(item: url) {
-                        Label("Share photo", systemImage: "square.and.arrow.up")
+                    Button {
+                        preparingCard = true
+                        Task { await prepareShareCard() }
+                    } label: {
+                        Label("Share sighting", systemImage: "square.and.arrow.up")
                     }
+                    .disabled(preparingCard)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Edit") {
@@ -223,6 +242,36 @@ struct SightingDetailView: View {
             }
         }
         .tint(HomeView.Palette.forest)
+        .sheet(item: $shareCard) { card in
+            NavigationStack {
+                VStack(spacing: 16) {
+                    Image(uiImage: card.image)
+                        .resizable()
+                        .scaledToFit()
+                        .accessibilityLabel("Featherway sighting card")
+                    ShareLink(item: card, preview: SharePreview("Featherway sighting", image: Image(uiImage: card.image))) {
+                        Label("Share Card", systemImage: "square.and.arrow.up")
+                    }
+                    .buttonStyle(.borderedProminent)
+                }
+                .padding()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(HomeView.Palette.ivory)
+                .navigationTitle("Share Sighting")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Done") { shareCard = nil }
+                    }
+                }
+            }
+            .tint(HomeView.Palette.forest)
+        }
+        .alert("Couldn’t prepare the share card", isPresented: $shareFailed) {
+            Button("OK") {}
+        } message: {
+            Text("Try sharing this sighting again.")
+        }
         .sheet(isPresented: $editing) {
             NavigationStack {
                 Form {
@@ -261,6 +310,44 @@ struct SightingDetailView: View {
             }
             .tint(HomeView.Palette.forest)
         }
+    }
+
+    @MainActor
+    private func prepareShareCard() async {
+        defer { preparingCard = false }
+        guard let photo = await SightingPhoto.load(url, maximumSize: 1200) else {
+            shareFailed = true
+            return
+        }
+        let renderer = ImageRenderer(content:
+            VStack(alignment: .leading, spacing: 12) {
+                Label("Featherway", systemImage: "bird")
+                    .font(.system(.headline, design: .serif))
+                Image(uiImage: photo)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxWidth: .infinity, maxHeight: 480)
+                    .clipShape(.rect(cornerRadius: 12))
+                Text(verbatim: details.name ?? "Bird sighting")
+                    .font(.system(size: 32, weight: .semibold, design: .serif))
+                if let location = details.location, !location.displayText.isEmpty {
+                    Text(verbatim: location.displayText)
+                        .font(.system(size: 18))
+                }
+            }
+            .foregroundStyle(HomeView.Palette.forest)
+            .padding(24)
+            .frame(width: 480, alignment: .leading)
+            .background(HomeView.Palette.ivory)
+            .environment(\.colorScheme, .light)
+            .environment(\.dynamicTypeSize, .large)
+        )
+        renderer.scale = 2
+        guard let image = renderer.uiImage, let jpeg = image.jpegData(compressionQuality: 0.9) else {
+            shareFailed = true
+            return
+        }
+        shareCard = SightingShareCard(image: image, jpeg: jpeg)
     }
 
     private func save() {

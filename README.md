@@ -12,7 +12,7 @@ The approved design references are in `references/`. The home mockup drives the 
 
 ## QA for this milestone
 
-- Open a named sighting from History and tap its bird name. Check that My Birds opens the matching gallery and that its cards show course and hole when saved. Open a photo, tap Share, verify the iPhone share sheet opens, then dismiss it.
+- Open a named sighting from History and tap its bird name. Check that My Birds opens the matching gallery and that its cards show course and hole when saved. Open a photo, tap Share and verify the card shows the bird name, course and hole. Tap Share Card to open the iPhone share sheet, then dismiss it.
 
 - Open a saved photo with a course from My Birds. Tap its course to open History filtered to that course. Try All courses to restore the list.
 
