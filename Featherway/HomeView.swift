@@ -1,6 +1,14 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct HomeView: View {
+    @State private var backupDocument: FeatherwayBackupDocument?
+    @State private var exportingBackup = false
+    @State private var importingBackup = false
+    @State private var backupBusy = false
+    @State private var backupMessage = ""
+    @State private var showingBackupMessage = false
+
     @State private var showingRound = false
     @State private var round = ActiveRound.load()
     @State private var draftCourse = ""
@@ -79,6 +87,23 @@ struct HomeView: View {
         .background(Palette.ivory.ignoresSafeArea())
         .foregroundStyle(Palette.forest)
         .tint(Palette.copper)
+        .disabled(backupBusy)
+        .fileExporter(isPresented: $exportingBackup, document: backupDocument,
+                      contentType: .propertyList, defaultFilename: "Featherway Backup") { result in
+            backupDocument = nil
+            if case .failure = result { reportBackup("The backup couldn’t be saved. Try exporting again.") }
+        }
+        .fileImporter(isPresented: $importingBackup, allowedContentTypes: [.propertyList]) { result in
+            switch result {
+            case .success(let url): restoreBackup(url)
+            case .failure: reportBackup("The backup couldn’t be opened. Try choosing it again.")
+            }
+        }
+        .alert("Featherway Backup", isPresented: $showingBackupMessage) {
+            Button("OK") {}
+        } message: {
+            Text(backupMessage)
+        }
         .task { loadSightings() }
         .fullScreenCover(isPresented: $showingCamera) {
             BirdCaptureView(round: round, recentCourses: recentCourses) { url in
@@ -140,6 +165,15 @@ struct HomeView: View {
                 draftCourse = round?.course ?? ""
                 showingRound = true
             }
+        }
+
+        Menu {
+            Button("Export Backup", systemImage: "square.and.arrow.up") { exportBackup() }
+                .disabled(sightings.isEmpty || loadFailed)
+            Button("Restore Backup", systemImage: "square.and.arrow.down") { importingBackup = true }
+        } label: {
+            Label(backupBusy ? "Working…" : "Collection Backup", systemImage: "externaldrive")
+                .frame(minHeight: 44)
         }
 
         collection
@@ -644,6 +678,41 @@ struct HomeView: View {
             .accessibilityHidden(true)
     }
 
+    private func exportBackup() {
+        backupBusy = true
+        Task {
+            defer { backupBusy = false }
+            do {
+                backupDocument = FeatherwayBackupDocument(data: try await SightingFiles.local.makeBackup())
+                exportingBackup = true
+            } catch {
+                reportBackup("The backup couldn’t be prepared. Try again.")
+            }
+        }
+    }
+
+    private func restoreBackup(_ url: URL) {
+        backupBusy = true
+        Task {
+            defer {
+                loadSightings()
+                backupBusy = false
+            }
+            do {
+                let count = try await SightingFiles.local.restoreBackup(from: url)
+                reportBackup(count == 0 ? "This backup added no new sightings." :
+                    count == 1 ? "Restored 1 sighting." : "Restored \(count) sightings.")
+            } catch {
+                reportBackup("Restore couldn’t finish. Check the backup and available storage, then try again. Sightings already restored will be skipped.")
+            }
+        }
+    }
+
+    private func reportBackup(_ message: String) {
+        backupMessage = message
+        showingBackupMessage = true
+    }
+
     private func loadSightings() {
         do {
             let photos = try SightingFiles.local.list()
@@ -761,4 +830,22 @@ struct HomeView: View {
 
 #Preview {
     HomeView()
+}
+
+private struct FeatherwayBackupDocument: FileDocument {
+    static let readableContentTypes: [UTType] = [.propertyList]
+    let data: Data
+
+    init(data: Data) { self.data = data }
+
+    init(configuration: ReadConfiguration) throws {
+        guard let contents = configuration.file.regularFileContents else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        data = contents
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: data)
+    }
 }

@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 
 struct SightingLocation: Codable {
     let course: String
@@ -145,8 +146,13 @@ struct SightingFiles {
             return url
         }
 
+        return try savePackage(jpeg, id: id, details: details)
+    }
+
+    private func savePackage(_ jpeg: Data, id: String, details: SightingDetails) throws -> URL {
+        let filename = id + ".jpg"
         // Publish the photo and its details together. Incomplete folders stay out of the collection.
-        let staging = directory.appending(path: "." + id, directoryHint: .isDirectory)
+        let staging = directory.appending(path: ".staging-" + UUID().uuidString, directoryHint: .isDirectory)
         let destination = directory.appending(path: id + ".sighting", directoryHint: .isDirectory)
         let files = FileManager.default
         try files.createDirectory(at: staging, withIntermediateDirectories: false)
@@ -156,6 +162,50 @@ struct SightingFiles {
         try Self.update(details, for: stagedPhoto)
         try files.moveItem(at: staging, to: destination)
         return destination.appending(path: filename)
+    }
+
+    private struct Backup: Codable {
+        let version: Int
+        let sightings: [Entry]
+
+        struct Entry: Codable {
+            let id: String
+            let jpeg: Data
+            let details: SightingDetails
+        }
+    }
+
+    func makeBackup() async throws -> Data {
+        let entries = try list().map { photo in
+            try Backup.Entry(id: photo.deletingPathExtension().lastPathComponent,
+                             jpeg: Data(contentsOf: photo), details: Self.details(for: photo))
+        }
+        let encoder = PropertyListEncoder()
+        encoder.outputFormat = .binary
+        return try encoder.encode(Backup(version: 1, sightings: entries))
+    }
+
+    func restoreBackup(from file: URL) async throws -> Int {
+        let hasAccess = file.startAccessingSecurityScopedResource()
+        defer { if hasAccess { file.stopAccessingSecurityScopedResource() } }
+        let data = try Data(contentsOf: file, options: .mappedIfSafe)
+        let backup = try PropertyListDecoder().decode(Backup.self, from: data)
+        guard backup.version == 1, backup.sightings.allSatisfy({ entry in
+            let parts = entry.id.split(separator: "-", maxSplits: 1)
+            guard parts.count == 2, Int64(parts[0]) != nil,
+                  UUID(uuidString: String(parts[1])) != nil,
+                  let source = CGImageSourceCreateWithData(entry.jpeg as CFData, nil) else { return false }
+            return CGImageSourceGetType(source) as String? == "public.jpeg" &&
+                CGImageSourceGetStatusAtIndex(source, 0) == .statusComplete
+        }) else { throw CocoaError(.fileReadCorruptFile) }
+
+        var existing = Set(try list().map { $0.deletingPathExtension().lastPathComponent.lowercased() })
+        var restored = 0
+        for entry in backup.sightings where existing.insert(entry.id.lowercased()).inserted {
+            _ = try savePackage(entry.jpeg, id: entry.id, details: entry.details)
+            restored += 1
+        }
+        return restored
     }
 
     static func savedAt(for photo: URL) -> Date? {
