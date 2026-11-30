@@ -22,6 +22,10 @@ struct ActiveRound {
         self.hole = hole
     }
 
+    var nextHole: ActiveRound? {
+        ActiveRound(course: course, hole: hole + 1)
+    }
+
     static func load(from defaults: UserDefaults = .standard) -> ActiveRound? {
         guard let values = defaults.dictionary(forKey: "activeRound"),
               let course = values["course"] as? String,

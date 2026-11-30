@@ -88,6 +88,19 @@ struct HomeView: View {
                 draftHole = round?.hole ?? 1
                 showingRound = true
             }
+            if let next = round?.nextHole {
+                Button {
+                    setRound(next)
+                } label: {
+                    HStack {
+                        Text("Next Hole")
+                        Image(systemName: "chevron.right")
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .frame(minHeight: 44)
+                }
+                .accessibilityHint("Advances the round to hole \(next.hole).")
+            }
         }
 
         collection

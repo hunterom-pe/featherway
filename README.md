@@ -1,4 +1,4 @@
-# Featherway V0.0.11
+# Featherway V0.0.12
 
 Featherway is a native SwiftUI birdwatching app for golfers. On an iPhone running iOS 17 or later, Spot a Bird opens the native still camera. Use Photo opens a preview with optional bird name, golf course and hole number. Save Sighting keeps the photo in Featherway’s private collection on the iPhone. Discard Photo returns home.
 
@@ -11,6 +11,8 @@ Featherway is a native SwiftUI birdwatching app for golfers. On an iPhone runnin
 The approved design references are in `references/`. The home mockup drives the layout, and the Great Blue Heron sighting mockup informs the visual style. The app bundles cropped artwork and a heron mark derived from the home mockup. **Start a Round** sits below the primary action. The collection shows three sample species until the first save, then shows saved sightings newest first.
 
 ## QA for this milestone
+
+- Start on hole 17, tap Next Hole on Home and verify that both Home and the next sighting show hole 18. Relaunch and confirm the current hole persists. At hole 18, use the course button to change holes or end the round.
 
 - Save three photos under the same bird name. My Birds should show one card with three sightings. Open it to see all three photos, then check that History lists three individual sightings. Editing a name should move that photo to its current group.
 
@@ -35,10 +37,10 @@ The approved design references are in `references/`. The home mockup drives the 
 - Discard a third photo and cancel a capture. Verify the count stays at two. Camera, Settings recovery, and placeholders follow the previous milestone.
 - The local store writes each JPEG atomically to Application Support. A failed save leaves the captured photo available for retry. Sightings count individual photos.
 - V0.0.3 unsigned device and simulator builds passed. A local storage check verified empty state, unique saves, newest-first ordering, exact JPEG recovery after reopening, and write-failure isolation.
-- V0.0.2 camera QA was approved on iPhone. V0.0.3 local sighting QA was approved. V0.0.4 naming QA was approved. V0.0.5 My Birds QA was approved. History QA was approved. Course and hole entry and the compact footer were approved. Active rounds were approved. Sighting editing was approved. My Birds search was approved. Field notes await on-device QA.
+- V0.0.2 camera QA was approved on iPhone. V0.0.3 local sighting QA was approved. V0.0.4 naming QA was approved. V0.0.5 My Birds QA was approved. History QA was approved. Course and hole entry and the compact footer were approved. Active rounds were approved. Sighting editing was approved. My Birds search was approved. Field notes and alphabetical My Birds groups were approved. Next Hole awaits on-device QA.
 
 ## Shared Git workflow
 
 Open this same folder in Codex or Claude Code and use one editor at a time. Start with `git status --short --branch`. Finish a handoff by recording the current branch and commit, build and QA results, and any open issues. Read `AGENTS.md` for shared scope and handoff details.
 
-The GitHub remote is configured as `origin`. The approved V0.0.10 checkpoint is on GitHub. Push each milestone after user approval and before starting the next phase. The existing planning documents in `Docs/` are kept out of Git. Wait for user QA before starting the next milestone.
+The GitHub remote is configured as `origin`. The approved V0.0.11 checkpoint is on GitHub. Push each milestone after user approval and before starting the next phase. The existing planning documents in `Docs/` are kept out of Git. Wait for user QA before starting the next milestone.
