@@ -245,31 +245,37 @@ struct HomeView: View {
                 ContentUnavailableView("No sightings yet", systemImage: "clock",
                     description: Text("Saved sightings will appear here in date order."))
             } else {
-                ForEach(sightings, id: \.self) { url in
-                    Button {
-                        openPhoto(url)
-                    } label: {
-                        HStack(spacing: 14) {
-                            thumbnail(url)
-                                .frame(width: 70)
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(verbatim: details(for: url).name ?? "Unnamed sighting")
-                                    .font(.system(.headline, design: .serif))
-                                if let date = SightingFiles.savedAt(for: url) {
-                                    Text(date.formatted(date: .abbreviated, time: .shortened))
-                                        .font(.subheadline)
-                                        .foregroundStyle(Palette.sage)
+                ForEach(SightingDay.groups(for: sightings)) { day in
+                    Text(day.id?.formatted(date: .long, time: .omitted) ?? "Date unavailable")
+                        .font(.system(.title3, design: .serif).weight(.medium))
+                        .accessibilityAddTraits(.isHeader)
+                        .padding(.top, 4)
+                    ForEach(day.photos, id: \.self) { url in
+                        Button {
+                            openPhoto(url)
+                        } label: {
+                            HStack(spacing: 14) {
+                                thumbnail(url)
+                                    .frame(width: 70)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(verbatim: details(for: url).name ?? "Unnamed sighting")
+                                        .font(.system(.headline, design: .serif))
+                                    if let date = SightingFiles.savedAt(for: url) {
+                                        Text(date.formatted(date: .omitted, time: .shortened))
+                                            .font(.subheadline)
+                                            .foregroundStyle(Palette.sage)
+                                    }
                                 }
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                                    .foregroundStyle(Palette.sage)
+                                    .accessibilityHidden(true)
                             }
-                            Spacer()
-                            Image(systemName: "chevron.right")
-                                .foregroundStyle(Palette.sage)
-                                .accessibilityHidden(true)
+                            .contentShape(Rectangle())
                         }
-                        .contentShape(Rectangle())
+                        .buttonStyle(.plain)
+                        Divider()
                     }
-                    .buttonStyle(.plain)
-                    Divider()
                 }
             }
         }

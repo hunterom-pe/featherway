@@ -83,6 +83,19 @@ struct BirdGroup: Identifiable {
     }
 }
 
+struct SightingDay: Identifiable {
+    let id: Date?
+    let photos: [URL]
+
+    static func groups(for photos: [URL], calendar: Calendar = .current) -> [SightingDay] {
+        let byDay = Dictionary(grouping: photos) { photo in
+            SightingFiles.savedAt(for: photo).map { calendar.startOfDay(for: $0) }
+        }
+        return byDay.map { SightingDay(id: $0.key, photos: $0.value) }
+            .sorted { ($0.id ?? .distantPast) > ($1.id ?? .distantPast) }
+    }
+}
+
 struct SightingFiles {
     let directory: URL
 

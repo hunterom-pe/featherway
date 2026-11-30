@@ -144,6 +144,11 @@ struct SightingDetailView: View {
                 Text(verbatim: details.name ?? "Your bird photo")
                     .font(.system(.title, design: .serif))
                     .accessibilityAddTraits(.isHeader)
+                if let date = SightingFiles.savedAt(for: url) {
+                    Text(date.formatted(date: .long, time: .shortened))
+                        .font(.subheadline)
+                        .foregroundStyle(HomeView.Palette.sage)
+                }
                 if let location = details.location {
                     if !location.course.isEmpty { Label(location.course, systemImage: "mappin") }
                     if let hole = location.hole { Label("Hole \(hole)", systemImage: "flag") }
