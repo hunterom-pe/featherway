@@ -136,7 +136,7 @@ struct SightingDetailView: View {
     @Environment(\.dismiss) private var dismiss
     let url: URL
     let onUpdate: (SightingDetails) -> Void
-    let onOpenCourseHistory: (SightingLocation) -> Void
+    let onOpenLocationHistory: (String?, Int?) -> Void
     let onOpenBirdGallery: () -> Void
     @State private var details: SightingDetails
     @State private var editing = false
@@ -150,11 +150,11 @@ struct SightingDetailView: View {
     @State private var shareFailed = false
 
     init(url: URL, initial: SightingDetails, onUpdate: @escaping (SightingDetails) -> Void,
-         onOpenCourseHistory: @escaping (SightingLocation) -> Void,
+         onOpenLocationHistory: @escaping (String?, Int?) -> Void,
          onOpenBirdGallery: @escaping () -> Void) {
         self.url = url
         self.onUpdate = onUpdate
-        self.onOpenCourseHistory = onOpenCourseHistory
+        self.onOpenLocationHistory = onOpenLocationHistory
         self.onOpenBirdGallery = onOpenBirdGallery
         _details = State(initialValue: initial)
     }
@@ -188,7 +188,7 @@ struct SightingDetailView: View {
                 if let location = details.location {
                     if !location.courseKey.isEmpty {
                         Button {
-                            onOpenCourseHistory(location)
+                            onOpenLocationHistory(location.courseKey, nil)
                         } label: {
                             HStack {
                                 Label(location.course, systemImage: "mappin")
@@ -200,7 +200,21 @@ struct SightingDetailView: View {
                         }
                         .accessibilityHint("Opens History filtered to this course.")
                     }
-                    if let hole = location.hole { Label("Hole \(hole)", systemImage: "flag") }
+                    if let hole = location.hole {
+                        Button {
+                            let course = location.courseKey
+                            onOpenLocationHistory(course.isEmpty ? nil : course, hole)
+                        } label: {
+                            HStack {
+                                Label("Hole \(hole)", systemImage: "flag")
+                                Image(systemName: "chevron.right")
+                                    .font(.caption)
+                                    .accessibilityHidden(true)
+                            }
+                            .frame(minHeight: 44)
+                        }
+                        .accessibilityHint("Opens matching sightings in History.")
+                    }
                 }
                 SightingPhoto(url: url, isThumbnail: false)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

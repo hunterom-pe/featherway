@@ -71,10 +71,10 @@ struct HomeView: View {
                    !BirdGroup.groups(for: sightings, details: detailsByURL).contains(where: { $0.id == selectedBirdID }) {
                     self.selectedBirdID = nil
                 }
-            } onOpenCourseHistory: { location in
+            } onOpenLocationHistory: { course, hole in
                 historySearch = ""
-                historyHole = nil
-                historyCourse = location.courseKey
+                historyHole = hole
+                historyCourse = course
                 selectedTab = .history
                 selectedPhoto = nil
             } onOpenBirdGallery: {
