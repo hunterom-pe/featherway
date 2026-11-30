@@ -69,6 +69,10 @@ struct HomeView: View {
                    !BirdGroup.groups(for: sightings, details: detailsByURL).contains(where: { $0.id == selectedBirdID }) {
                     self.selectedBirdID = nil
                 }
+            } onOpenCourseHistory: { location in
+                historyCourse = location.courseKey
+                selectedTab = .history
+                selectedPhoto = nil
             }
         }
         .sheet(isPresented: $showingRound) {

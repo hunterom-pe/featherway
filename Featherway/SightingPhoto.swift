@@ -124,6 +124,7 @@ struct SightingDetailView: View {
     @Environment(\.dismiss) private var dismiss
     let url: URL
     let onUpdate: (SightingDetails) -> Void
+    let onOpenCourseHistory: (SightingLocation) -> Void
     @State private var details: SightingDetails
     @State private var editing = false
     @State private var notes = ""
@@ -132,9 +133,11 @@ struct SightingDetailView: View {
     @State private var hole: Int?
     @State private var saveFailed = false
 
-    init(url: URL, initial: SightingDetails, onUpdate: @escaping (SightingDetails) -> Void) {
+    init(url: URL, initial: SightingDetails, onUpdate: @escaping (SightingDetails) -> Void,
+         onOpenCourseHistory: @escaping (SightingLocation) -> Void) {
         self.url = url
         self.onUpdate = onUpdate
+        self.onOpenCourseHistory = onOpenCourseHistory
         _details = State(initialValue: initial)
     }
 
@@ -150,7 +153,20 @@ struct SightingDetailView: View {
                         .foregroundStyle(HomeView.Palette.sage)
                 }
                 if let location = details.location {
-                    if !location.course.isEmpty { Label(location.course, systemImage: "mappin") }
+                    if !location.courseKey.isEmpty {
+                        Button {
+                            onOpenCourseHistory(location)
+                        } label: {
+                            HStack {
+                                Label(location.course, systemImage: "mappin")
+                                Image(systemName: "chevron.right")
+                                    .font(.caption)
+                                    .accessibilityHidden(true)
+                            }
+                            .frame(minHeight: 44)
+                        }
+                        .accessibilityHint("Opens History filtered to this course.")
+                    }
                     if let hole = location.hole { Label("Hole \(hole)", systemImage: "flag") }
                 }
                 SightingPhoto(url: url, isThumbnail: false)
