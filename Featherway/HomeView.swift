@@ -12,13 +12,13 @@ struct HomeView: View {
     @State private var showingCamera = false
 
     @State private var sightings: [URL] = []
+    @State private var edits: [URL: SightingDetails] = [:]
     @State private var selectedPhoto: SavedPhoto?
     @State private var loadFailed = false
 
     private struct SavedPhoto: Identifiable {
         let id: URL
-        let name: String?
-        let location: SightingLocation?
+        let details: SightingDetails
     }
 
     var body: some View {
@@ -53,27 +53,9 @@ struct HomeView: View {
             }
         }
         .sheet(item: $selectedPhoto) { photo in
-            VStack {
-                Text(verbatim: photo.name ?? "Your bird photo")
-                    .font(.system(.title, design: .serif))
-                    .foregroundStyle(Palette.forest)
-                    .accessibilityAddTraits(.isHeader)
-                if let location = photo.location {
-                    if !location.course.isEmpty {
-                        Label(location.course, systemImage: "mappin")
-                    }
-                    if let hole = location.hole {
-                        Label("Hole \(hole)", systemImage: "flag")
-                    }
-                }
-                SightingPhoto(url: photo.id, isThumbnail: false)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                Button("Done") { selectedPhoto = nil }
-                    .buttonStyle(.borderedProminent)
+            SightingDetailView(url: photo.id, initial: photo.details) { updated in
+                edits[photo.id] = updated
             }
-            .padding()
-            .background(Palette.ivory)
-            .tint(Palette.forest)
         }
         .sheet(isPresented: $showingRound) {
             roundEditor
@@ -170,7 +152,7 @@ struct HomeView: View {
                         } label: {
                             VStack(alignment: .leading, spacing: 6) {
                                 thumbnail(url)
-                                Text(verbatim: SightingFiles.birdName(for: url) ?? "Unnamed sighting")
+                                Text(verbatim: details(for: url).name ?? "Unnamed sighting")
                                     .font(.system(.headline, design: .serif))
                                     .multilineTextAlignment(.leading)
                             }
@@ -202,7 +184,7 @@ struct HomeView: View {
                             thumbnail(url)
                                 .frame(width: 70)
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(verbatim: SightingFiles.birdName(for: url) ?? "Unnamed sighting")
+                                Text(verbatim: details(for: url).name ?? "Unnamed sighting")
                                     .font(.system(.headline, design: .serif))
                                 if let date = SightingFiles.savedAt(for: url) {
                                     Text(date.formatted(date: .abbreviated, time: .shortened))
@@ -226,7 +208,11 @@ struct HomeView: View {
     }
 
     private func openPhoto(_ url: URL) {
-        selectedPhoto = SavedPhoto(id: url, name: SightingFiles.birdName(for: url), location: SightingFiles.location(for: url))
+        selectedPhoto = SavedPhoto(id: url, details: details(for: url))
+    }
+
+    private func details(for url: URL) -> SightingDetails {
+        edits[url] ?? SightingFiles.details(for: url)
     }
 
     private var wordmark: some View {

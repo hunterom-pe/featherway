@@ -38,6 +38,17 @@ struct ActiveRound {
     }
 }
 
+struct SightingDetails: Codable {
+    let name: String?
+    let location: SightingLocation?
+
+    init(name: String?, location: SightingLocation?) {
+        let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        self.name = trimmed.isEmpty ? nil : trimmed
+        self.location = location
+    }
+}
+
 struct SightingFiles {
     let directory: URL
 
@@ -94,14 +105,35 @@ struct SightingFiles {
         return Date(timeIntervalSince1970: Double(milliseconds) / 1000)
     }
 
-    static func location(for photo: URL) -> SightingLocation? {
+    static func update(_ details: SightingDetails, for photo: URL) throws {
+        guard FileManager.default.fileExists(atPath: photo.path) else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        let data = try JSONEncoder().encode(details)
+        try data.write(to: detailsURL(for: photo), options: .atomic)
+    }
+
+    private static func detailsURL(for photo: URL) -> URL {
+        photo.deletingPathExtension().appendingPathExtension("details.json")
+    }
+
+    static func details(for photo: URL) -> SightingDetails {
+        let url = detailsURL(for: photo)
+        if let data = try? Data(contentsOf: url),
+           let edited = try? JSONDecoder().decode(SightingDetails.self, from: data) {
+            return edited
+        }
+        return SightingDetails(name: originalName(for: photo), location: originalLocation(for: photo))
+    }
+
+    private static func originalLocation(for photo: URL) -> SightingLocation? {
         let folder = photo.deletingLastPathComponent()
         guard folder.pathExtension == "sighting",
               let data = try? Data(contentsOf: folder.appending(path: "location.json")) else { return nil }
         return try? JSONDecoder().decode(SightingLocation.self, from: data)
     }
 
-    static func birdName(for photo: URL) -> String? {
+    private static func originalName(for photo: URL) -> String? {
         let folder = photo.deletingLastPathComponent()
         guard folder.pathExtension == "sighting" else { return nil }
         return try? String(contentsOf: folder.appending(path: "name.txt"), encoding: .utf8)
