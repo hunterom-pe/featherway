@@ -74,12 +74,14 @@ struct BirdGroup: Identifiable {
         }
 
         let photosByName = Dictionary(grouping: sightings, by: key)
-        var seen = Set<String>()
-        return sightings.compactMap { photo in
-            let id = key(for: photo)
-            guard seen.insert(id).inserted, let photos = photosByName[id] else { return nil }
-            return BirdGroup(id: id, name: details[photo]?.name ?? "Unnamed sightings",
-                             cover: photo, photos: photos)
+        let orderedNames = photosByName.keys.sorted { lhs, rhs in
+            if lhs.isEmpty || rhs.isEmpty { return !lhs.isEmpty && rhs.isEmpty }
+            return lhs.localizedStandardCompare(rhs) == .orderedAscending
+        }
+        return orderedNames.compactMap { id in
+            guard let photos = photosByName[id], let cover = photos.first else { return nil }
+            return BirdGroup(id: id, name: details[cover]?.name ?? "Unnamed sightings",
+                             cover: cover, photos: photos)
         }
     }
 }
