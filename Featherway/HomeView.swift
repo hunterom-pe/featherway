@@ -271,39 +271,54 @@ struct HomeView: View {
             } else {
                 let courses = Dictionary(uniqueKeysWithValues: savedCourses.map { ($0.courseKey, $0.course) })
                 let selected = historyCourse.flatMap { courses[$0] == nil ? nil : $0 }
-                if !courses.isEmpty {
-                    Picker("Filter by course", selection: $historyCourse) {
-                        Text("All courses").tag(nil as String?)
-                        ForEach(courses.keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }, id: \.self) { key in
-                            Text(verbatim: courses[key] ?? key).tag(Optional(key))
-                        }
-                    }
-                    .pickerStyle(.menu)
-                    .onChange(of: selected, initial: true) { _, validSelection in
-                        historyCourse = validSelection
-                    }
-                }
-                Picker("Filter by hole", selection: $historyHole) {
-                    Text("All holes").tag(nil as Int?)
-                    ForEach(1...18, id: \.self) { hole in
-                        Text("Hole \(hole)").tag(Optional(hole))
-                    }
-                }
-                .pickerStyle(.menu)
                 let calendar = Calendar.current
                 let days = SightingDay.groups(for: sightings, calendar: calendar).compactMap(\.id)
                 let selectedDay = historyDay.flatMap { days.contains($0) ? $0 : nil }
-                if !days.isEmpty {
-                    Picker("Filter by date", selection: $historyDay) {
-                        Text("All dates").tag(nil as Date?)
-                        ForEach(days, id: \.self) { day in
-                            Text(day.formatted(date: .abbreviated, time: .omitted)).tag(Optional(day))
+                let filterLabels = [
+                    selected.flatMap { courses[$0] },
+                    historyHole.map { "Hole \($0)" },
+                    selectedDay?.formatted(date: .abbreviated, time: .omitted)
+                ].compactMap { $0 }
+                Menu {
+                    if !courses.isEmpty {
+                        Picker("Course", selection: $historyCourse) {
+                            Text("All courses").tag(nil as String?)
+                            ForEach(courses.keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }, id: \.self) { key in
+                                Text(verbatim: courses[key] ?? key).tag(Optional(key))
+                            }
+                        }
+                        .pickerStyle(.menu)
+                    }
+                    Picker("Hole", selection: $historyHole) {
+                        Text("All holes").tag(nil as Int?)
+                        ForEach(1...18, id: \.self) { hole in
+                            Text("Hole \(hole)").tag(Optional(hole))
                         }
                     }
                     .pickerStyle(.menu)
-                    .onChange(of: selectedDay, initial: true) { _, validDay in
-                        historyDay = validDay
+                    if !days.isEmpty {
+                        Picker("Date", selection: $historyDay) {
+                            Text("All dates").tag(nil as Date?)
+                            ForEach(days, id: \.self) { day in
+                                Text(day.formatted(date: .abbreviated, time: .omitted)).tag(Optional(day))
+                            }
+                        }
+                        .pickerStyle(.menu)
                     }
+                } label: {
+                    Label("Filters", systemImage: "line.3.horizontal.decrease")
+                        .frame(minHeight: 44)
+                }
+                .onChange(of: selected, initial: true) { _, validCourse in
+                    historyCourse = validCourse
+                }
+                .onChange(of: selectedDay, initial: true) { _, validDay in
+                    historyDay = validDay
+                }
+                if !filterLabels.isEmpty {
+                    Text(verbatim: filterLabels.joined(separator: " · "))
+                        .font(.subheadline)
+                        .foregroundStyle(Palette.sage)
                 }
                 TextField("Search bird names", text: $historySearch)
                     .textFieldStyle(.roundedBorder)
