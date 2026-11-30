@@ -10,9 +10,11 @@ struct SightingPhoto: View {
     var body: some View {
         Group {
             if let photo {
-                Image(uiImage: photo)
-                    .resizable()
-                    .aspectRatio(contentMode: isThumbnail ? .fill : .fit)
+                if isThumbnail {
+                    Image(uiImage: photo).resizable().scaledToFill()
+                } else {
+                    ZoomablePhoto(image: photo)
+                }
             } else if failed {
                 Label("Photo unavailable", systemImage: "photo")
             } else {
@@ -38,6 +40,83 @@ struct SightingPhoto: View {
             return nil
         }
         return UIImage(cgImage: image)
+    }
+}
+
+private struct ZoomablePhoto: UIViewRepresentable {
+    let image: UIImage
+
+    func makeUIView(context: Context) -> PhotoScrollView {
+        PhotoScrollView(frame: .zero)
+    }
+
+    func updateUIView(_ view: PhotoScrollView, context: Context) {
+        if view.photo.image !== image {
+            view.photo.image = image
+            view.resetFit()
+        }
+    }
+}
+
+private final class PhotoScrollView: UIScrollView, UIScrollViewDelegate {
+    let photo = UIImageView()
+    private var fittedSize = CGSize.zero
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        delegate = self
+        maximumZoomScale = 4
+        contentInsetAdjustmentBehavior = .never
+        showsHorizontalScrollIndicator = false
+        showsVerticalScrollIndicator = false
+        clipsToBounds = true
+        addSubview(photo)
+        photo.isAccessibilityElement = true
+        photo.accessibilityLabel = "Sighting photo"
+        photo.accessibilityTraits = .image
+        let tap = UITapGestureRecognizer(target: self, action: #selector(toggleZoom(_:)))
+        tap.numberOfTapsRequired = 2
+        addGestureRecognizer(tap)
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    func resetFit() {
+        fittedSize = .zero
+        setNeedsLayout()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard let image = photo.image, bounds.width > 0, bounds.height > 0 else { return }
+        let needsFit = fittedSize != bounds.size
+        if needsFit {
+            fittedSize = bounds.size
+            setZoomScale(1, animated: false)
+            let fit = min(bounds.width / image.size.width, bounds.height / image.size.height)
+            let size = CGSize(width: image.size.width * fit, height: image.size.height * fit)
+            photo.frame = CGRect(origin: .zero, size: size)
+            contentSize = size
+        }
+        let horizontal = max(0, (bounds.width - photo.frame.width) / 2)
+        let vertical = max(0, (bounds.height - photo.frame.height) / 2)
+        let inset = UIEdgeInsets(top: vertical, left: horizontal, bottom: vertical, right: horizontal)
+        if contentInset != inset { contentInset = inset }
+        if needsFit { contentOffset = CGPoint(x: -horizontal, y: -vertical) }
+    }
+
+    func viewForZooming(in scrollView: UIScrollView) -> UIView? { photo }
+
+    @objc private func toggleZoom(_ tap: UITapGestureRecognizer) {
+        let animated = !UIAccessibility.isReduceMotionEnabled
+        if zoomScale > minimumZoomScale {
+            setZoomScale(minimumZoomScale, animated: animated)
+        } else {
+            let point = tap.location(in: photo)
+            let size = CGSize(width: bounds.width / 2, height: bounds.height / 2)
+            zoom(to: CGRect(x: point.x - size.width / 2, y: point.y - size.height / 2,
+                            width: size.width, height: size.height), animated: animated)
+        }
     }
 }
 
