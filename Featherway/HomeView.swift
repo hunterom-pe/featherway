@@ -17,10 +17,31 @@ struct HomeView: View {
     @State private var historyDay: Date?
     @State private var historyHole: Int?
     @State private var historyCourse: String?
+    @State private var birdSort = BirdSort.alphabetical
     @State private var searchText = ""
     @State private var detailsByURL: [URL: SightingDetails] = [:]
     @State private var selectedPhoto: SavedPhoto?
     @State private var loadFailed = false
+
+    private enum BirdSort: String, CaseIterable {
+        case alphabetical = "A–Z"
+        case recent = "Recently seen"
+        case frequent = "Most sightings"
+
+        func ranksBefore(_ lhs: BirdGroup, _ rhs: BirdGroup) -> Bool {
+            if lhs.id.isEmpty || rhs.id.isEmpty { return !lhs.id.isEmpty && rhs.id.isEmpty }
+            switch self {
+            case .alphabetical: break
+            case .recent:
+                let left = SightingFiles.savedAt(for: lhs.cover) ?? .distantPast
+                let right = SightingFiles.savedAt(for: rhs.cover) ?? .distantPast
+                if left != right { return left > right }
+            case .frequent:
+                if lhs.photos.count != rhs.photos.count { return lhs.photos.count > rhs.photos.count }
+            }
+            return lhs.id.localizedStandardCompare(rhs.id) == .orderedAscending
+        }
+    }
 
     private struct SavedPhoto: Identifiable {
         let id: URL
@@ -195,6 +216,17 @@ struct HomeView: View {
                 .frame(minHeight: 46)
                 .background(Palette.stone.opacity(0.48), in: .rect(cornerRadius: 12))
 
+                Menu {
+                    Picker("Sort My Birds", selection: $birdSort) {
+                        ForEach(BirdSort.allCases, id: \.self) { sort in
+                            Text(sort.rawValue).tag(sort)
+                        }
+                    }
+                    .pickerStyle(.inline)
+                } label: {
+                    Label(birdSort.rawValue, systemImage: "arrow.up.arrow.down")
+                        .frame(minHeight: 44)
+                }
                 let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
                 let results = query.isEmpty ? groups : groups.filter { group in
                     group.photos.contains { details(for: $0).matches(query) }
@@ -203,8 +235,13 @@ struct HomeView: View {
                     ContentUnavailableView("No matching sightings", systemImage: "magnifyingglass",
                         description: Text("Try another bird name or course."))
                 } else {
+                    if !query.isEmpty {
+                        Text(results.count == 1 ? "1 result" : "\(results.count) results")
+                            .font(.subheadline)
+                            .foregroundStyle(Palette.sage)
+                    }
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 12)], spacing: 16) {
-                        ForEach(results) { group in
+                        ForEach(results.sorted(by: birdSort.ranksBefore)) { group in
                             Button {
                                 selectedBirdID = group.id
                             } label: {
