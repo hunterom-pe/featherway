@@ -4,6 +4,15 @@ struct SightingLocation: Codable {
     let course: String
     let hole: Int?
 
+    var courseKey: String {
+        course.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ").lowercased()
+    }
+
+    var displayText: String {
+        [course.isEmpty ? nil : course, hole.map { "Hole \($0)" }]
+            .compactMap { $0 }.joined(separator: " · ")
+    }
+
     init?(course: String, hole: Int?) {
         self.course = course.trimmingCharacters(in: .whitespacesAndNewlines)
         self.hole = hole.flatMap { (1...18).contains($0) ? $0 : nil }

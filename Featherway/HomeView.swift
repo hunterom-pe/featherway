@@ -12,6 +12,7 @@ struct HomeView: View {
 
     @State private var sightings: [URL] = []
     @State private var selectedBirdID: String?
+    @State private var historyCourse: String?
     @State private var searchText = ""
     @State private var detailsByURL: [URL: SightingDetails] = [:]
     @State private var selectedPhoto: SavedPhoto?
@@ -245,7 +246,24 @@ struct HomeView: View {
                 ContentUnavailableView("No sightings yet", systemImage: "clock",
                     description: Text("Saved sightings will appear here in date order."))
             } else {
-                ForEach(SightingDay.groups(for: sightings)) { day in
+                let courses = historyCourses
+                let selected = historyCourse.flatMap { courses[$0] == nil ? nil : $0 }
+                if !courses.isEmpty {
+                    Picker("Filter by course", selection: $historyCourse) {
+                        Text("All courses").tag(nil as String?)
+                        ForEach(courses.keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }, id: \.self) { key in
+                            Text(verbatim: courses[key] ?? key).tag(Optional(key))
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .onChange(of: selected, initial: true) { _, validSelection in
+                        historyCourse = validSelection
+                    }
+                }
+                let visible = selected.map { key in
+                    sightings.filter { detailsByURL[$0]?.location?.courseKey == key }
+                } ?? sightings
+                ForEach(SightingDay.groups(for: visible)) { day in
                     Text(day.id?.formatted(date: .long, time: .omitted) ?? "Date unavailable")
                         .font(.system(.title3, design: .serif).weight(.medium))
                         .accessibilityAddTraits(.isHeader)
@@ -260,6 +278,10 @@ struct HomeView: View {
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(verbatim: details(for: url).name ?? "Unnamed sighting")
                                         .font(.system(.headline, design: .serif))
+                                    if let location = detailsByURL[url]?.location {
+                                        Text(verbatim: location.displayText)
+                                            .font(.subheadline)
+                                    }
                                     if let date = SightingFiles.savedAt(for: url) {
                                         Text(date.formatted(date: .omitted, time: .shortened))
                                             .font(.subheadline)
@@ -280,6 +302,15 @@ struct HomeView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var historyCourses: [String: String] {
+        var courses: [String: String] = [:]
+        for url in sightings {
+            guard let location = detailsByURL[url]?.location, !location.courseKey.isEmpty else { continue }
+            if courses[location.courseKey] == nil { courses[location.courseKey] = location.course }
+        }
+        return courses
     }
 
     private func openPhoto(_ url: URL) {
