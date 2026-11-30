@@ -18,7 +18,6 @@ struct BirdCaptureView: View {
 
     init(round: ActiveRound?, onSave: @escaping (URL) -> Void) {
         _course = State(initialValue: round?.course ?? "")
-        _hole = State(initialValue: round?.hole)
         self.onSave = onSave
     }
 
@@ -55,6 +54,7 @@ struct BirdCaptureView: View {
                     .background(HomeView.Palette.forest)
                     ScrollView {
                         VStack(alignment: .leading, spacing: 16) {
+                            holePicker
                             Image(uiImage: image)
                                 .resizable()
                                 .scaledToFit()
@@ -73,7 +73,6 @@ struct BirdCaptureView: View {
                                 .textInputAutocapitalization(.words)
                                 .submitLabel(.done)
                                 .disabled(saving)
-                            holePicker
                             TextField("Field notes (optional)", text: $notes, axis: .vertical)
                                 .lineLimit(2...6)
                                 .textFieldStyle(.roundedBorder)

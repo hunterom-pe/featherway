@@ -4,7 +4,6 @@ struct HomeView: View {
     @State private var showingRound = false
     @State private var round = ActiveRound.load()
     @State private var draftCourse = ""
-    @State private var draftHole = 1
 
     @State private var selectedTab = Tab.home
 
@@ -82,24 +81,10 @@ struct HomeView: View {
 
         VStack(spacing: 8) {
             actionButton("Spot a Bird", symbol: "camera", prominent: true) { showingCamera = true }
-            actionButton(round.map { "\($0.course) · Hole \($0.hole)" } ?? "Start a Round",
+            actionButton(round?.course ?? "Start a Round",
                          symbol: "flag", prominent: false) {
                 draftCourse = round?.course ?? ""
-                draftHole = round?.hole ?? 1
                 showingRound = true
-            }
-            if let next = round?.nextHole {
-                Button {
-                    setRound(next)
-                } label: {
-                    HStack {
-                        Text("Next Hole")
-                        Image(systemName: "chevron.right")
-                    }
-                    .font(.subheadline.weight(.semibold))
-                    .frame(minHeight: 44)
-                }
-                .accessibilityHint("Advances the round to hole \(next.hole).")
             }
         }
 
@@ -110,20 +95,13 @@ struct HomeView: View {
     private var roundEditor: some View {
         NavigationStack {
             Form {
-                Section("Golf course") {
+                Section {
                     TextField("Course name", text: $draftCourse)
                         .textInputAutocapitalization(.words)
-                }
-                Section {
-                    Picker("Hole", selection: $draftHole) {
-                        ForEach(1...18, id: \.self) { hole in
-                            Text(hole.formatted()).tag(hole)
-                        }
-                    }
                 } header: {
-                    Text("Current hole")
+                    Text("Golf course")
                 } footer: {
-                    Text("New bird sightings will use this course and hole.")
+                    Text("Use this course for new sightings. Choose a hole when you take a photo.")
                 }
                 if round != nil {
                     Button("End Round") { setRound(nil) }
@@ -139,11 +117,11 @@ struct HomeView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(round == nil ? "Start" : "Save") {
-                        if let updated = ActiveRound(course: draftCourse, hole: draftHole) {
+                        if let updated = ActiveRound(course: draftCourse) {
                             setRound(updated)
                         }
                     }
-                    .disabled(ActiveRound(course: draftCourse, hole: draftHole) == nil)
+                    .disabled(ActiveRound(course: draftCourse) == nil)
                 }
             }
         }

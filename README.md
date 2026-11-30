@@ -12,7 +12,7 @@ The approved design references are in `references/`. The home mockup drives the 
 
 ## QA for this milestone
 
-- Start on hole 17, tap Next Hole on Home and verify that both Home and the next sighting show hole 18. Relaunch and confirm the current hole persists. At hole 18, use the course button to change holes or end the round.
+- From Home, take a photo without starting a round. Select any hole on the review screen and save. For the next photo, verify the hole starts blank. Optionally start a round with a course and verify that only the course is prefilled after relaunch.
 
 - Save three photos under the same bird name. My Birds should show one card with three sightings. Open it to see all three photos, then check that History lists three individual sightings. Editing a name should move that photo to its current group.
 
@@ -22,7 +22,6 @@ The approved design references are in `references/`. The home mockup drives the 
 
 - Open an older sighting from My Birds or History. Edit its name, course or hole and save. Check the updated details after relaunch, the same photo and count, and the original History position. Try Cancel and clearing optional fields.
 
-- Start a round with a course and hole. Relaunch, take a photo, and check the prefilled location. Change the hole for just that sighting. Tap the active course on Home to update the round or end it, then check the next capture.
 
 - Save a sighting with a course and hole, then reopen it from History. Check both values after relaunch. Tap a selected hole again to clear it. Check that a sighting can also be saved with either field blank.
 
@@ -37,7 +36,7 @@ The approved design references are in `references/`. The home mockup drives the 
 - Discard a third photo and cancel a capture. Verify the count stays at two. Camera, Settings recovery, and placeholders follow the previous milestone.
 - The local store writes each JPEG atomically to Application Support. A failed save leaves the captured photo available for retry. Sightings count individual photos.
 - V0.0.3 unsigned device and simulator builds passed. A local storage check verified empty state, unique saves, newest-first ordering, exact JPEG recovery after reopening, and write-failure isolation.
-- V0.0.2 camera QA was approved on iPhone. V0.0.3 local sighting QA was approved. V0.0.4 naming QA was approved. V0.0.5 My Birds QA was approved. History QA was approved. Course and hole entry and the compact footer were approved. Active rounds were approved. Sighting editing was approved. My Birds search was approved. Field notes and alphabetical My Birds groups were approved. Next Hole awaits on-device QA.
+- V0.0.2 camera QA was approved on iPhone. V0.0.3 local sighting QA was approved. V0.0.4 naming QA was approved. V0.0.5 My Birds QA was approved. History QA was approved. Course and hole entry and the compact footer were approved. Active rounds were approved. Sighting editing was approved. My Birds search was approved. Field notes and alphabetical My Birds groups were approved. The photo-first hole selection flow awaits on-device QA.
 
 ## Shared Git workflow
 

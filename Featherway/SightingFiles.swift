@@ -13,29 +13,22 @@ struct SightingLocation: Codable {
 
 struct ActiveRound {
     let course: String
-    let hole: Int
 
-    init?(course: String, hole: Int) {
+    init?(course: String) {
         let trimmed = course.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, (1...18).contains(hole) else { return nil }
+        guard !trimmed.isEmpty else { return nil }
         self.course = trimmed
-        self.hole = hole
-    }
-
-    var nextHole: ActiveRound? {
-        ActiveRound(course: course, hole: hole + 1)
     }
 
     static func load(from defaults: UserDefaults = .standard) -> ActiveRound? {
         guard let values = defaults.dictionary(forKey: "activeRound"),
-              let course = values["course"] as? String,
-              let hole = values["hole"] as? Int else { return nil }
-        return ActiveRound(course: course, hole: hole)
+              let course = values["course"] as? String else { return nil }
+        return ActiveRound(course: course)
     }
 
     static func store(_ round: ActiveRound?, in defaults: UserDefaults = .standard) {
         if let round {
-            defaults.set(["course": round.course, "hole": round.hole], forKey: "activeRound")
+            defaults.set(["course": round.course], forKey: "activeRound")
         } else {
             defaults.removeObject(forKey: "activeRound")
         }
