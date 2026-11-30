@@ -13,6 +13,7 @@ struct HomeView: View {
     @State private var sightings: [URL] = []
     @State private var selectedBirdID: String?
     @State private var historySearch = ""
+    @State private var historyDay: Date?
     @State private var historyHole: Int?
     @State private var historyCourse: String?
     @State private var searchText = ""
@@ -73,6 +74,7 @@ struct HomeView: View {
                 }
             } onOpenLocationHistory: { course, hole in
                 historySearch = ""
+                historyDay = nil
                 historyHole = hole
                 historyCourse = course
                 selectedTab = .history
@@ -288,6 +290,21 @@ struct HomeView: View {
                     }
                 }
                 .pickerStyle(.menu)
+                let calendar = Calendar.current
+                let days = SightingDay.groups(for: sightings, calendar: calendar).compactMap(\.id)
+                let selectedDay = historyDay.flatMap { days.contains($0) ? $0 : nil }
+                if !days.isEmpty {
+                    Picker("Filter by date", selection: $historyDay) {
+                        Text("All dates").tag(nil as Date?)
+                        ForEach(days, id: \.self) { day in
+                            Text(day.formatted(date: .abbreviated, time: .omitted)).tag(Optional(day))
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .onChange(of: selectedDay, initial: true) { _, validDay in
+                        historyDay = validDay
+                    }
+                }
                 TextField("Search bird names", text: $historySearch)
                     .textFieldStyle(.roundedBorder)
                     .autocorrectionDisabled()
@@ -298,10 +315,13 @@ struct HomeView: View {
                     let detail = details(for: url)
                     let matchesCourse = selected == nil || detail.location?.courseKey == selected
                     let matchesHole = historyHole == nil || detail.location?.hole == historyHole
-                    return matchesCourse && matchesHole && (query.isEmpty ||
+                    let matchesDay = selectedDay.map { day in
+                        SightingFiles.savedAt(for: url).map { calendar.isDate($0, inSameDayAs: day) } ?? false
+                    } ?? true
+                    return matchesCourse && matchesHole && matchesDay && (query.isEmpty ||
                         (detail.name ?? "Unnamed sighting").localizedStandardContains(query))
                 }
-                if selected != nil || historyHole != nil || !historySearch.isEmpty {
+                if selected != nil || historyHole != nil || selectedDay != nil || !historySearch.isEmpty {
                     Text(visible.count == 1 ? "1 matching sighting" : "\(visible.count) matching sightings")
                         .font(.subheadline)
                         .foregroundStyle(Palette.sage)
@@ -309,6 +329,7 @@ struct HomeView: View {
                         historySearch = ""
                         historyCourse = nil
                         historyHole = nil
+                        historyDay = nil
                     }
                     .frame(minHeight: 44)
                 }
