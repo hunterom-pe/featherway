@@ -320,11 +320,11 @@ struct HomeView: View {
                         .font(.subheadline)
                         .foregroundStyle(Palette.sage)
                 }
-                TextField("Search bird names", text: $historySearch)
+                TextField("Search bird names or notes", text: $historySearch)
                     .textFieldStyle(.roundedBorder)
                     .autocorrectionDisabled()
                     .submitLabel(.search)
-                    .accessibilityLabel("Search History by bird name")
+                    .accessibilityLabel("Search History by bird name or field notes")
                 let query = historySearch.trimmingCharacters(in: .whitespacesAndNewlines)
                 let visible = sightings.filter { url in
                     let detail = details(for: url)
@@ -334,7 +334,8 @@ struct HomeView: View {
                         SightingFiles.savedAt(for: url).map { calendar.isDate($0, inSameDayAs: day) } ?? false
                     } ?? true
                     return matchesCourse && matchesHole && matchesDay && (query.isEmpty ||
-                        (detail.name ?? "Unnamed sighting").localizedStandardContains(query))
+                        (detail.name ?? "Unnamed sighting").localizedStandardContains(query) ||
+                        detail.notes?.localizedStandardContains(query) == true)
                 }
                 if selected != nil || historyHole != nil || selectedDay != nil || !historySearch.isEmpty {
                     Text(visible.count == 1 ? "1 matching sighting" : "\(visible.count) matching sightings")
@@ -366,6 +367,14 @@ struct HomeView: View {
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(verbatim: details(for: url).name ?? "Unnamed sighting")
                                         .font(.system(.headline, design: .serif))
+                                    if !query.isEmpty, let notes = details(for: url).notes,
+                                       let match = notes.range(of: query, options: [.caseInsensitive, .diacriticInsensitive], locale: .current) {
+                                        let start = notes.index(match.lowerBound, offsetBy: -24, limitedBy: notes.startIndex) ?? notes.startIndex
+                                        Text(verbatim: (start == notes.startIndex ? "" : "…") + String(notes[start...]))
+                                            .font(.caption)
+                                            .foregroundStyle(Palette.sage)
+                                            .lineLimit(2)
+                                    }
                                     if let location = detailsByURL[url]?.location {
                                         Text(verbatim: location.displayText)
                                             .font(.subheadline)
