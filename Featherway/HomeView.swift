@@ -56,7 +56,7 @@ struct HomeView: View {
         .tint(Palette.copper)
         .task { loadSightings() }
         .fullScreenCover(isPresented: $showingCamera) {
-            BirdCaptureView(round: round) { url in
+            BirdCaptureView(round: round, recentCourses: recentCourses) { url in
                 detailsByURL[url] = SightingFiles.details(for: url)
                 sightings.insert(url, at: 0)
                 if loadFailed { loadSightings() }
@@ -99,6 +99,7 @@ struct HomeView: View {
                 Section {
                     TextField("Course name", text: $draftCourse)
                         .textInputAutocapitalization(.words)
+                    RecentCourseChoices(courses: recentCourses, selection: $draftCourse)
                 } header: {
                     Text("Golf course")
                 } footer: {
@@ -246,7 +247,7 @@ struct HomeView: View {
                 ContentUnavailableView("No sightings yet", systemImage: "clock",
                     description: Text("Saved sightings will appear here in date order."))
             } else {
-                let courses = historyCourses
+                let courses = Dictionary(uniqueKeysWithValues: savedCourses.map { ($0.courseKey, $0.course) })
                 let selected = historyCourse.flatMap { courses[$0] == nil ? nil : $0 }
                 if !courses.isEmpty {
                     Picker("Filter by course", selection: $historyCourse) {
@@ -304,13 +305,12 @@ struct HomeView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var historyCourses: [String: String] {
-        var courses: [String: String] = [:]
-        for url in sightings {
-            guard let location = detailsByURL[url]?.location, !location.courseKey.isEmpty else { continue }
-            if courses[location.courseKey] == nil { courses[location.courseKey] = location.course }
-        }
-        return courses
+    private var savedCourses: [SightingLocation] {
+        SightingLocation.distinctCourses(in: sightings, details: detailsByURL)
+    }
+
+    private var recentCourses: [String] {
+        savedCourses.prefix(3).map(\.course)
     }
 
     private func openPhoto(_ url: URL) {

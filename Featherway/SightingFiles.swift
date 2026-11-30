@@ -8,6 +8,15 @@ struct SightingLocation: Codable {
         course.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ").lowercased()
     }
 
+    static func distinctCourses(in photos: [URL], details: [URL: SightingDetails]) -> [SightingLocation] {
+        var seen = Set<String>()
+        return photos.compactMap { url in
+            guard let location = details[url]?.location, !location.courseKey.isEmpty,
+                  seen.insert(location.courseKey).inserted else { return nil }
+            return location
+        }
+    }
+
     var displayText: String {
         [course.isEmpty ? nil : course, hole.map { "Hole \($0)" }]
             .compactMap { $0 }.joined(separator: " · ")

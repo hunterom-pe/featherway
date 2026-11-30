@@ -8,6 +8,7 @@ struct BirdCaptureView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var stage = Stage.checking
 
+    let recentCourses: [String]
     let onSave: (URL) -> Void
     @State private var course = ""
     @State private var hole: Int?
@@ -16,8 +17,9 @@ struct BirdCaptureView: View {
     @State private var saving = false
     @State private var saveFailed = false
 
-    init(round: ActiveRound?, onSave: @escaping (URL) -> Void) {
+    init(round: ActiveRound?, recentCourses: [String], onSave: @escaping (URL) -> Void) {
         _course = State(initialValue: round?.course ?? "")
+        self.recentCourses = recentCourses
         self.onSave = onSave
     }
 
@@ -72,6 +74,8 @@ struct BirdCaptureView: View {
                                 .textFieldStyle(.roundedBorder)
                                 .textInputAutocapitalization(.words)
                                 .submitLabel(.done)
+                                .disabled(saving)
+                            RecentCourseChoices(courses: recentCourses, selection: $course)
                                 .disabled(saving)
                             TextField("Field notes (optional)", text: $notes, axis: .vertical)
                                 .lineLimit(2...6)
@@ -225,6 +229,38 @@ private struct BirdCamera: UIViewControllerRepresentable {
             didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]
         ) {
             camera.onPhoto(info[.originalImage] as? UIImage)
+        }
+    }
+}
+
+struct RecentCourseChoices: View {
+    let courses: [String]
+    @Binding var selection: String
+
+    var body: some View {
+        if !courses.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Recent courses")
+                    .font(.caption)
+                    .foregroundStyle(HomeView.Palette.sage)
+                ScrollView(.horizontal) {
+                    HStack(spacing: 8) {
+                        ForEach(courses, id: \.self) { course in
+                            Button {
+                                selection = course
+                            } label: {
+                                Text(verbatim: course)
+                                    .font(.subheadline)
+                                    .padding(.horizontal, 12)
+                                    .frame(minHeight: 44)
+                                    .background(HomeView.Palette.stone, in: .capsule)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                .scrollIndicators(.hidden)
+            }
         }
     }
 }
