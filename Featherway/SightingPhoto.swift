@@ -125,6 +125,7 @@ struct SightingDetailView: View {
     let url: URL
     let onUpdate: (SightingDetails) -> Void
     let onOpenCourseHistory: (SightingLocation) -> Void
+    let onOpenBirdGallery: () -> Void
     @State private var details: SightingDetails
     @State private var editing = false
     @State private var notes = ""
@@ -134,19 +135,36 @@ struct SightingDetailView: View {
     @State private var saveFailed = false
 
     init(url: URL, initial: SightingDetails, onUpdate: @escaping (SightingDetails) -> Void,
-         onOpenCourseHistory: @escaping (SightingLocation) -> Void) {
+         onOpenCourseHistory: @escaping (SightingLocation) -> Void,
+         onOpenBirdGallery: @escaping () -> Void) {
         self.url = url
         self.onUpdate = onUpdate
         self.onOpenCourseHistory = onOpenCourseHistory
+        self.onOpenBirdGallery = onOpenBirdGallery
         _details = State(initialValue: initial)
     }
 
     var body: some View {
         NavigationStack {
             VStack {
-                Text(verbatim: details.name ?? "Your bird photo")
+                if let name = details.name {
+                    Button(action: onOpenBirdGallery) {
+                        HStack {
+                            Text(verbatim: name)
+                            Image(systemName: "chevron.right")
+                                .font(.caption)
+                                .accessibilityHidden(true)
+                        }
+                        .frame(minHeight: 44)
+                    }
                     .font(.system(.title, design: .serif))
                     .accessibilityAddTraits(.isHeader)
+                    .accessibilityHint("Opens this bird’s photos in My Birds.")
+                } else {
+                    Text("Your bird photo")
+                        .font(.system(.title, design: .serif))
+                        .accessibilityAddTraits(.isHeader)
+                }
                 if let date = SightingFiles.savedAt(for: url) {
                     Text(date.formatted(date: .long, time: .shortened))
                         .font(.subheadline)
@@ -188,6 +206,11 @@ struct SightingDetailView: View {
             .padding()
             .background(HomeView.Palette.ivory)
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    ShareLink(item: url) {
+                        Label("Share photo", systemImage: "square.and.arrow.up")
+                    }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Edit") {
                         name = details.name ?? ""

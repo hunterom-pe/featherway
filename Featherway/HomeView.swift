@@ -73,6 +73,12 @@ struct HomeView: View {
                 historyCourse = location.courseKey
                 selectedTab = .history
                 selectedPhoto = nil
+            } onOpenBirdGallery: {
+                guard let group = BirdGroup.groups(for: sightings, details: detailsByURL)
+                    .first(where: { $0.photos.contains(photo.id) }) else { return }
+                selectedBirdID = group.id
+                selectedTab = .myBirds
+                selectedPhoto = nil
             }
         }
         .sheet(isPresented: $showingRound) {
@@ -230,6 +236,12 @@ struct HomeView: View {
                                     .font(.caption)
                             } else {
                                 Text("View sighting").font(.caption)
+                            }
+                            if let location = details(for: url).location, !location.displayText.isEmpty {
+                                Text(verbatim: location.displayText)
+                                    .font(.caption)
+                                    .foregroundStyle(Palette.sage)
+                                    .multilineTextAlignment(.leading)
                             }
                         }
                     }
