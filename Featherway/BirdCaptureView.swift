@@ -11,6 +11,7 @@ struct BirdCaptureView: View {
     let onSave: (URL) -> Void
     @State private var course = ""
     @State private var hole: Int?
+    @State private var notes = ""
     @State private var birdName = ""
     @State private var saving = false
     @State private var saveFailed = false
@@ -73,6 +74,10 @@ struct BirdCaptureView: View {
                                 .submitLabel(.done)
                                 .disabled(saving)
                             holePicker
+                            TextField("Field notes (optional)", text: $notes, axis: .vertical)
+                                .lineLimit(2...6)
+                                .textFieldStyle(.roundedBorder)
+                                .disabled(saving)
                         }
                         .padding()
                     }
@@ -81,7 +86,7 @@ struct BirdCaptureView: View {
                         saving = true
                         Task {
                             do {
-                                let url = try await Self.save(image, name: birdName, location: SightingLocation(course: course, hole: hole))
+                                let url = try await Self.save(image, name: birdName, notes: notes, location: SightingLocation(course: course, hole: hole))
                                 onSave(url)
                                 dismiss()
                             } catch {
@@ -152,11 +157,11 @@ struct BirdCaptureView: View {
         .disabled(saving)
     }
 
-    nonisolated private static func save(_ image: UIImage, name: String, location: SightingLocation?) async throws -> URL {
+    nonisolated private static func save(_ image: UIImage, name: String, notes: String, location: SightingLocation?) async throws -> URL {
         guard let jpeg = image.jpegData(compressionQuality: 0.9) else {
             throw CocoaError(.fileWriteUnknown)
         }
-        return try SightingFiles.local.save(jpeg, name: name, location: location)
+        return try SightingFiles.local.save(jpeg, name: name, location: location, notes: notes)
     }
 
     @MainActor

@@ -40,6 +40,7 @@ struct ActiveRound {
 
 struct SightingDetails: Codable {
     let name: String?
+    let notes: String?
     let location: SightingLocation?
 
     func matches(_ query: String) -> Bool {
@@ -50,9 +51,11 @@ struct SightingDetails: Codable {
         }
     }
 
-    init(name: String?, location: SightingLocation?) {
+    init(name: String?, location: SightingLocation?, notes: String? = nil) {
         let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         self.name = trimmed.isEmpty ? nil : trimmed
+        let observation = notes?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        self.notes = observation.isEmpty ? nil : observation
         self.location = location
     }
 }
@@ -76,13 +79,13 @@ struct SightingFiles {
         .sorted { $0.lastPathComponent > $1.lastPathComponent }
     }
 
-    func save(_ jpeg: Data, name: String = "", location: SightingLocation? = nil, at date: Date = .now) throws -> URL {
+    func save(_ jpeg: Data, name: String = "", location: SightingLocation? = nil, notes: String? = nil, at date: Date = .now) throws -> URL {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let milliseconds = Int64(date.timeIntervalSince1970 * 1000)
         let id = "\(milliseconds)-\(UUID().uuidString)"
         let filename = id + ".jpg"
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.isEmpty && location == nil {
+        let details = SightingDetails(name: name, location: location, notes: notes)
+        if details.name == nil && location == nil && details.notes == nil {
             let url = directory.appending(path: filename)
             try jpeg.write(to: url, options: .atomic)
             return url
@@ -94,14 +97,9 @@ struct SightingFiles {
         let files = FileManager.default
         try files.createDirectory(at: staging, withIntermediateDirectories: false)
         defer { try? files.removeItem(at: staging) }
-        try jpeg.write(to: staging.appending(path: filename))
-        if !trimmed.isEmpty {
-            try trimmed.write(to: staging.appending(path: "name.txt"), atomically: false, encoding: .utf8)
-        }
-        if let location {
-            let data = try JSONEncoder().encode(location)
-            try data.write(to: staging.appending(path: "location.json"))
-        }
+        let stagedPhoto = staging.appending(path: filename)
+        try jpeg.write(to: stagedPhoto)
+        try Self.update(details, for: stagedPhoto)
         try files.moveItem(at: staging, to: destination)
         return destination.appending(path: filename)
     }
