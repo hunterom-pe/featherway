@@ -12,7 +12,8 @@ struct HomeView: View {
     @State private var showingCamera = false
 
     @State private var sightings: [URL] = []
-    @State private var edits: [URL: SightingDetails] = [:]
+    @State private var searchText = ""
+    @State private var detailsByURL: [URL: SightingDetails] = [:]
     @State private var selectedPhoto: SavedPhoto?
     @State private var loadFailed = false
 
@@ -48,13 +49,14 @@ struct HomeView: View {
         .task { loadSightings() }
         .fullScreenCover(isPresented: $showingCamera) {
             BirdCaptureView(round: round) { url in
+                detailsByURL[url] = SightingFiles.details(for: url)
                 sightings.insert(url, at: 0)
                 if loadFailed { loadSightings() }
             }
         }
         .sheet(item: $selectedPhoto) { photo in
             SightingDetailView(url: photo.id, initial: photo.details) { updated in
-                edits[photo.id] = updated
+                detailsByURL[photo.id] = updated
             }
         }
         .sheet(isPresented: $showingRound) {
@@ -145,19 +147,45 @@ struct HomeView: View {
                     Button("Spot a Bird") { showingCamera = true }
                 }
             } else {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 12)], spacing: 16) {
-                    ForEach(sightings, id: \.self) { url in
-                        Button {
-                            openPhoto(url)
-                        } label: {
-                            VStack(alignment: .leading, spacing: 6) {
-                                thumbnail(url)
-                                Text(verbatim: details(for: url).name ?? "Unnamed sighting")
-                                    .font(.system(.headline, design: .serif))
-                                    .multilineTextAlignment(.leading)
-                            }
+                HStack {
+                    Image(systemName: "magnifyingglass")
+                        .accessibilityHidden(true)
+                    TextField("Bird name or golf course", text: $searchText)
+                        .accessibilityLabel("Search by bird name or golf course")
+                        .autocorrectionDisabled()
+                        .submitLabel(.search)
+                    if !searchText.isEmpty {
+                        Button { searchText = "" } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .frame(width: 44, height: 44)
                         }
-                        .buttonStyle(.plain)
+                        .accessibilityLabel("Clear search")
+                    }
+                }
+                .padding(.horizontal, 12)
+                .frame(minHeight: 46)
+                .background(Palette.stone.opacity(0.48), in: .rect(cornerRadius: 12))
+
+                let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+                let results = query.isEmpty ? sightings : sightings.filter { details(for: $0).matches(query) }
+                if results.isEmpty {
+                    ContentUnavailableView("No matching sightings", systemImage: "magnifyingglass",
+                        description: Text("Try another bird name or course."))
+                } else {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 12)], spacing: 16) {
+                        ForEach(results, id: \.self) { url in
+                            Button {
+                                openPhoto(url)
+                            } label: {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    thumbnail(url)
+                                    Text(verbatim: details(for: url).name ?? "Unnamed sighting")
+                                        .font(.system(.headline, design: .serif))
+                                        .multilineTextAlignment(.leading)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                        }
                     }
                 }
             }
@@ -212,7 +240,7 @@ struct HomeView: View {
     }
 
     private func details(for url: URL) -> SightingDetails {
-        edits[url] ?? SightingFiles.details(for: url)
+        detailsByURL[url] ?? SightingFiles.details(for: url)
     }
 
     private var wordmark: some View {
@@ -377,7 +405,9 @@ struct HomeView: View {
 
     private func loadSightings() {
         do {
-            sightings = try SightingFiles.local.list()
+            let photos = try SightingFiles.local.list()
+            detailsByURL = Dictionary(uniqueKeysWithValues: photos.map { ($0, SightingFiles.details(for: $0)) })
+            sightings = photos
             loadFailed = false
         } catch {
             loadFailed = true

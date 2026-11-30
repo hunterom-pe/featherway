@@ -42,6 +42,14 @@ struct SightingDetails: Codable {
     let name: String?
     let location: SightingLocation?
 
+    func matches(_ query: String) -> Bool {
+        let fields = [name ?? "Unnamed sighting", location?.course ?? ""]
+        return fields.contains { field in
+            field.range(of: query, options: [.caseInsensitive, .diacriticInsensitive],
+                        locale: .current) != nil
+        }
+    }
+
     init(name: String?, location: SightingLocation?) {
         let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         self.name = trimmed.isEmpty ? nil : trimmed
