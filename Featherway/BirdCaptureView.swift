@@ -1,6 +1,7 @@
 import AVFoundation
 import SwiftUI
 import UIKit
+import Vision
 
 struct BirdCaptureView: View {
     @Environment(\.dismiss) private var dismiss
@@ -14,6 +15,11 @@ struct BirdCaptureView: View {
     @State private var hole: Int?
     @State private var notes = ""
     @State private var birdName = ""
+    @State private var identification = Identification.idle
+
+    private enum Identification {
+        case idle, checking, unavailable, suggested(String)
+    }
     @State private var saving = false
     @State private var saveFailed = false
 
@@ -71,6 +77,7 @@ struct BirdCaptureView: View {
                                 .textInputAutocapitalization(.words)
                                 .submitLabel(.done)
                                 .disabled(saving)
+                            identificationControl(for: image)
                             TextField("Golf course (optional)", text: $course)
                                 .textFieldStyle(.roundedBorder)
                                 .textInputAutocapitalization(.words)
@@ -135,6 +142,60 @@ struct BirdCaptureView: View {
                 stage = .checking
             }
         }
+    }
+
+    @ViewBuilder
+    private func identificationControl(for image: UIImage) -> some View {
+        switch identification {
+        case .idle:
+            Button("Suggest Bird Name", systemImage: "sparkles") {
+                identification = .checking
+                Task {
+                    if let name = await Self.suggestBird(in: image) {
+                        identification = .suggested(name)
+                    } else {
+                        identification = .unavailable
+                    }
+                }
+            }
+            .disabled(saving)
+        case .checking:
+            ProgressView("Checking photo…")
+        case .unavailable:
+            Text("No bird suggestion. You can enter a name or save it blank.")
+                .font(.footnote)
+        case .suggested(let name):
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Possible match: \(name)")
+                    .font(.subheadline.weight(.semibold))
+                HStack {
+                    Button("Use Suggestion") {
+                        birdName = name
+                        identification = .idle
+                    }
+                    Button("Skip") { identification = .idle }
+                }
+                .buttonStyle(.bordered)
+            }
+            .disabled(saving)
+        }
+    }
+
+    nonisolated private static func suggestBird(in image: UIImage) async -> String? {
+        guard let pixels = CIImage(image: image, options: [.applyOrientationProperty: true]) else { return nil }
+        let request = VNClassifyImageRequest()
+        let handler = VNImageRequestHandler(ciImage: pixels)
+        do {
+            try handler.perform([request])
+        } catch {
+            return nil
+        }
+        let supportedBirds: Set<String> = [
+            "dove", "eagle", "heron", "hummingbird", "owl", "pigeon", "sparrow", "woodpecker"
+        ]
+        return request.results?
+            .filter { supportedBirds.contains($0.identifier) && $0.confidence >= 0.6 }
+            .max(by: { $0.confidence < $1.confidence })?.identifier.capitalized
     }
 
     private var holePicker: some View {
