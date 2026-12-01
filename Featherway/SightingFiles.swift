@@ -214,6 +214,12 @@ struct SightingFiles {
         return restored
     }
 
+    static func sightingTimestamp(day: Date, time: Date, calendar: Calendar = .current) -> Date {
+        let clock = calendar.dateComponents([.hour, .minute, .second], from: time)
+        return calendar.date(bySettingHour: clock.hour ?? 0, minute: clock.minute ?? 0,
+                             second: clock.second ?? 0, of: day) ?? day
+    }
+
     static func captureDate(in photoData: Data, timeZone: TimeZone = .current) -> Date? {
         guard let source = CGImageSourceCreateWithData(photoData as CFData, nil),
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [String: Any],

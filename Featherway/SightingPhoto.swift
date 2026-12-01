@@ -149,7 +149,8 @@ struct SightingDetailView: View {
     }
 
     @State private var editorMode: EditorMode?
-    @State private var observedAt = Date.now
+    @State private var observedDay = Date.now
+    @State private var observedTime = Date.now
     @State private var notes = ""
     @State private var name = ""
     @State private var course = ""
@@ -358,7 +359,11 @@ struct SightingDetailView: View {
                             Text(number.formatted()).tag(Optional(number))
                         }
                     }
-                    DatePicker("Sighting date", selection: $observedAt)
+                    Section("When you saw it") {
+                        DatePicker("Date", selection: $observedDay, displayedComponents: .date)
+                        DatePicker("Time", selection: $observedTime, displayedComponents: .hourAndMinute)
+                            .datePickerStyle(.wheel)
+                    }
                     Section("Field notes") {
                         TextField("Optional", text: $notes, axis: .vertical)
                             .lineLimit(2...6)
@@ -431,11 +436,14 @@ struct SightingDetailView: View {
         course = details.location?.course ?? ""
         hole = details.location?.hole
         notes = details.notes ?? ""
-        observedAt = details.observedAt ?? SightingFiles.savedAt(for: url) ?? .now
+        let date = details.observedAt ?? SightingFiles.savedAt(for: url) ?? .now
+        observedDay = date
+        observedTime = date
         editorMode = identify ? .identify : .edit
     }
 
     private func save() {
+        let observedAt = SightingFiles.sightingTimestamp(day: observedDay, time: observedTime)
         let updated = SightingDetails(name: name, location: SightingLocation(course: course, hole: hole), notes: notes, observedAt: observedAt)
         do {
             try SightingFiles.update(updated, for: url)
