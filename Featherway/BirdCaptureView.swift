@@ -14,12 +14,14 @@ struct BirdCaptureView: View {
     let onSave: (URL) -> Void
     @State private var course = ""
     @State private var hole: Int?
+    @State private var observedAt = Date.now
     @State private var notes = ""
     @State private var birdName = ""
     @State private var saving = false
     @State private var saveFailed = false
 
-    init(round: ActiveRound?, recentCourses: [String], savedBirdNames: [String], initialPhoto: UIImage?, onSave: @escaping (URL) -> Void) {
+    init(round: ActiveRound?, recentCourses: [String], savedBirdNames: [String], initialPhoto: UIImage?, captureDate: Date?, onSave: @escaping (URL) -> Void) {
+        _observedAt = State(initialValue: captureDate ?? .now)
         _stage = State(initialValue: initialPhoto.map(Stage.review) ?? .checking)
         _course = State(initialValue: round?.course ?? "")
         self.recentCourses = recentCourses
@@ -85,6 +87,8 @@ struct BirdCaptureView: View {
                                 .disabled(saving)
                             RecentCourseChoices(courses: recentCourses, selection: $course)
                                 .disabled(saving)
+                            DatePicker("Sighting date", selection: $observedAt)
+                                .disabled(saving)
                             TextField("Field notes (optional)", text: $notes, axis: .vertical)
                                 .lineLimit(2...6)
                                 .textFieldStyle(.roundedBorder)
@@ -97,7 +101,7 @@ struct BirdCaptureView: View {
                         saving = true
                         Task {
                             do {
-                                let url = try await Self.save(image, name: birdName, notes: notes, location: SightingLocation(course: course, hole: hole))
+                                let url = try await Self.save(image, name: birdName, notes: notes, observedAt: observedAt, location: SightingLocation(course: course, hole: hole))
                                 onSave(url)
                                 dismiss()
                             } catch {
@@ -168,11 +172,11 @@ struct BirdCaptureView: View {
         .disabled(saving)
     }
 
-    nonisolated private static func save(_ image: UIImage, name: String, notes: String, location: SightingLocation?) async throws -> URL {
+    nonisolated private static func save(_ image: UIImage, name: String, notes: String, observedAt: Date, location: SightingLocation?) async throws -> URL {
         guard let jpeg = image.jpegData(compressionQuality: 0.9) else {
             throw CocoaError(.fileWriteUnknown)
         }
-        return try SightingFiles.local.save(jpeg, name: name, location: location, notes: notes)
+        return try SightingFiles.local.save(jpeg, name: name, location: location, notes: notes, observedAt: observedAt)
     }
 
     @MainActor

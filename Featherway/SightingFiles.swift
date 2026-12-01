@@ -57,6 +57,7 @@ struct ActiveRound {
 struct SightingDetails: Codable {
     let name: String?
     let notes: String?
+    let observedAt: Date?
     let location: SightingLocation?
 
     func matches(_ query: String) -> Bool {
@@ -67,12 +68,13 @@ struct SightingDetails: Codable {
         }
     }
 
-    init(name: String?, location: SightingLocation?, notes: String? = nil) {
+    init(name: String?, location: SightingLocation?, notes: String? = nil, observedAt: Date? = nil) {
         let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         self.name = trimmed.isEmpty ? nil : trimmed
         let observation = notes?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         self.notes = observation.isEmpty ? nil : observation
         self.location = location
+        self.observedAt = observedAt
     }
 }
 
@@ -106,12 +108,16 @@ struct SightingDay: Identifiable {
     let id: Date?
     let photos: [URL]
 
-    static func groups(for photos: [URL], calendar: Calendar = .current) -> [SightingDay] {
-        let byDay = Dictionary(grouping: photos) { photo in
-            SightingFiles.savedAt(for: photo).map { calendar.startOfDay(for: $0) }
+    static func groups(for photos: [URL], calendar: Calendar = .current,
+                       observedAt: (URL) -> Date? = SightingFiles.savedAt(for:)) -> [SightingDay] {
+        let dated = photos.map { (photo: $0, date: observedAt($0)) }
+        let byDay = Dictionary(grouping: dated) { entry in
+            entry.date.map { calendar.startOfDay(for: $0) }
         }
-        return byDay.map { SightingDay(id: $0.key, photos: $0.value) }
-            .sorted { ($0.id ?? .distantPast) > ($1.id ?? .distantPast) }
+        return byDay.map { day, entries in
+            let ordered = entries.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
+            return SightingDay(id: day, photos: ordered.map(\.photo))
+        }.sorted { ($0.id ?? .distantPast) > ($1.id ?? .distantPast) }
     }
 }
 
@@ -134,13 +140,13 @@ struct SightingFiles {
         .sorted { $0.lastPathComponent > $1.lastPathComponent }
     }
 
-    func save(_ jpeg: Data, name: String = "", location: SightingLocation? = nil, notes: String? = nil, at date: Date = .now) throws -> URL {
+    func save(_ jpeg: Data, name: String = "", location: SightingLocation? = nil, notes: String? = nil, observedAt: Date? = nil, at date: Date = .now) throws -> URL {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let milliseconds = Int64(date.timeIntervalSince1970 * 1000)
         let id = "\(milliseconds)-\(UUID().uuidString)"
         let filename = id + ".jpg"
-        let details = SightingDetails(name: name, location: location, notes: notes)
-        if details.name == nil && location == nil && details.notes == nil {
+        let details = SightingDetails(name: name, location: location, notes: notes, observedAt: observedAt)
+        if details.name == nil && location == nil && details.notes == nil && observedAt == nil {
             let url = directory.appending(path: filename)
             try jpeg.write(to: url, options: .atomic)
             return url
@@ -206,6 +212,20 @@ struct SightingFiles {
             restored += 1
         }
         return restored
+    }
+
+    static func captureDate(in photoData: Data, timeZone: TimeZone = .current) -> Date? {
+        guard let source = CGImageSourceCreateWithData(photoData as CFData, nil),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [String: Any],
+              let exif = properties[kCGImagePropertyExifDictionary as String] as? [String: Any],
+              let value = exif[kCGImagePropertyExifDateTimeOriginal as String] as? String else { return nil }
+        let offset = exif["OffsetTimeOriginal"] as? String
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = timeZone
+        formatter.dateFormat = offset == nil ? "yyyy:MM:dd HH:mm:ss" : "yyyy:MM:dd HH:mm:ssXXXXX"
+        return formatter.date(from: value + (offset ?? ""))
     }
 
     static func savedAt(for photo: URL) -> Date? {

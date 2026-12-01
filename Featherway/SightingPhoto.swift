@@ -149,6 +149,7 @@ struct SightingDetailView: View {
     }
 
     @State private var editorMode: EditorMode?
+    @State private var observedAt = Date.now
     @State private var notes = ""
     @State private var name = ""
     @State private var course = ""
@@ -201,7 +202,7 @@ struct SightingDetailView: View {
                     .buttonStyle(.bordered)
                     .disabled(preparingCard)
                 }
-                if let date = SightingFiles.savedAt(for: url) {
+                if let date = details.observedAt ?? SightingFiles.savedAt(for: url) {
                     Button {
                         onOpenDayHistory(date)
                     } label: {
@@ -357,6 +358,7 @@ struct SightingDetailView: View {
                             Text(number.formatted()).tag(Optional(number))
                         }
                     }
+                    DatePicker("Sighting date", selection: $observedAt)
                     Section("Field notes") {
                         TextField("Optional", text: $notes, axis: .vertical)
                             .lineLimit(2...6)
@@ -429,11 +431,12 @@ struct SightingDetailView: View {
         course = details.location?.course ?? ""
         hole = details.location?.hole
         notes = details.notes ?? ""
+        observedAt = details.observedAt ?? SightingFiles.savedAt(for: url) ?? .now
         editorMode = identify ? .identify : .edit
     }
 
     private func save() {
-        let updated = SightingDetails(name: name, location: SightingLocation(course: course, hole: hole), notes: notes)
+        let updated = SightingDetails(name: name, location: SightingLocation(course: course, hole: hole), notes: notes, observedAt: observedAt)
         do {
             try SightingFiles.update(updated, for: url)
             details = updated

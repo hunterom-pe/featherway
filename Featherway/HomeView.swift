@@ -22,7 +22,7 @@ struct HomeView: View {
     @State private var photoImportFailed = false
 
     private enum CaptureSource: Identifiable {
-        case camera, library(UIImage)
+        case camera, library(UIImage, Date?)
 
         enum ID { case camera, library }
 
@@ -34,7 +34,12 @@ struct HomeView: View {
         }
 
         var image: UIImage? {
-            if case .library(let image) = self { return image }
+            if case .library(let image, _) = self { return image }
+            return nil
+        }
+
+        var captureDate: Date? {
+            if case .library(_, let date) = self { return date }
             return nil
         }
     }
@@ -136,7 +141,7 @@ struct HomeView: View {
             Text("Try choosing the photo again.")
         }
         .fullScreenCover(item: $captureSource) { source in
-            BirdCaptureView(round: round, recentCourses: recentCourses, savedBirdNames: savedBirdNames, initialPhoto: source.image) { url in
+            BirdCaptureView(round: round, recentCourses: recentCourses, savedBirdNames: savedBirdNames, initialPhoto: source.image, captureDate: source.captureDate) { url in
                 detailsByURL[url] = SightingFiles.details(for: url)
                 sightings.insert(url, at: 0)
                 if loadFailed { loadSightings() }
@@ -362,7 +367,7 @@ struct HomeView: View {
                     } label: {
                         VStack(alignment: .leading, spacing: 6) {
                             thumbnail(url)
-                            if let date = SightingFiles.savedAt(for: url) {
+                            if let date = sightingDate(url) {
                                 Text(date.formatted(date: .abbreviated, time: .shortened))
                                     .font(.caption)
                             } else {
@@ -397,7 +402,7 @@ struct HomeView: View {
                 let courses = Dictionary(uniqueKeysWithValues: savedCourses.map { ($0.courseKey, $0.course) })
                 let selected = historyCourse.flatMap { courses[$0] == nil ? nil : $0 }
                 let calendar = Calendar.current
-                let days = SightingDay.groups(for: sightings, calendar: calendar).compactMap(\.id)
+                let days = SightingDay.groups(for: sightings, calendar: calendar, observedAt: sightingDate).compactMap(\.id)
                 let selectedDay = historyDay.flatMap { days.contains($0) ? $0 : nil }
                 let filterLabels = [
                     selected.flatMap { courses[$0] },
@@ -466,7 +471,7 @@ struct HomeView: View {
                     let matchesCourse = selected == nil || detail.location?.courseKey == selected
                     let matchesHole = historyHole == nil || detail.location?.hole == historyHole
                     let matchesDay = selectedDay.map { day in
-                        SightingFiles.savedAt(for: url).map { calendar.isDate($0, inSameDayAs: day) } ?? false
+                        sightingDate(url).map { calendar.isDate($0, inSameDayAs: day) } ?? false
                     } ?? true
                     return matchesCourse && matchesHole && matchesDay && (query.isEmpty ||
                         (detail.name ?? "Unnamed sighting").localizedStandardContains(query) ||
@@ -487,7 +492,7 @@ struct HomeView: View {
                 if visible.isEmpty {
                     ContentUnavailableView("No matching sightings", systemImage: "magnifyingglass")
                 }
-                let groups = SightingDay.groups(for: visible, calendar: calendar)
+                let groups = SightingDay.groups(for: visible, calendar: calendar, observedAt: sightingDate)
                 let dated = groups.filter { $0.id != nil }
                 let orderedDays = (historyOldestFirst ? Array(dated.reversed()) : dated)
                     + groups.filter { $0.id == nil }
@@ -518,7 +523,7 @@ struct HomeView: View {
                                         Text(verbatim: location.displayText)
                                             .font(.subheadline)
                                     }
-                                    if let date = SightingFiles.savedAt(for: url) {
+                                    if let date = sightingDate(url) {
                                         Text(date.formatted(date: .omitted, time: .shortened))
                                             .font(.subheadline)
                                             .foregroundStyle(Palette.sage)
@@ -556,6 +561,10 @@ struct HomeView: View {
 
     private func openPhoto(_ url: URL) {
         selectedPhoto = SavedPhoto(id: url, details: details(for: url))
+    }
+
+    private func sightingDate(_ url: URL) -> Date? {
+        details(for: url).observedAt ?? SightingFiles.savedAt(for: url)
     }
 
     private func details(for url: URL) -> SightingDetails {
@@ -731,7 +740,7 @@ struct HomeView: View {
                 photoImportFailed = true
                 return
             }
-            captureSource = .library(image)
+            captureSource = .library(image, SightingFiles.captureDate(in: data))
         } catch {
             if !Task.isCancelled { photoImportFailed = true }
         }
