@@ -18,7 +18,7 @@ struct BirdCaptureView: View {
     @State private var identification = Identification.idle
 
     private enum Identification {
-        case idle, checking, noMatch, failed, suggested([String])
+        case idle, checking, noMatch(centerCrop: Bool), failed, suggested([String])
     }
     @State private var saving = false
     @State private var saveFailed = false
@@ -153,22 +153,21 @@ struct BirdCaptureView: View {
                     .font(.footnote)
             }
             Button("Suggest Bird Name", systemImage: "sparkles") {
-                identification = .checking
-                Task {
-                    do {
-                        let names = try await Self.suggestBirds(in: image)
-                        identification = names.isEmpty ? .noMatch : .suggested(names)
-                    } catch {
-                        identification = .failed
-                    }
-                }
+                identifyBird(in: image, centerCrop: false)
             }
             .disabled(saving)
         case .checking:
             ProgressView("Checking photo…")
-        case .noMatch:
+        case .noMatch(let centerCrop):
             Text("No confident bird match. You can enter a name or save it blank.")
                 .font(.footnote)
+            if !centerCrop {
+                Button("Try Center Crop", systemImage: "crop") {
+                    identifyBird(in: image, centerCrop: true)
+                }
+                .accessibilityHint("Checks the center of the photo for a bird.")
+                .disabled(saving)
+            }
         case .suggested(let names):
             VStack(alignment: .leading, spacing: 8) {
                 Text(names.count == 1 ? "Possible match" : "Possible matches")
@@ -191,7 +190,19 @@ struct BirdCaptureView: View {
         }
     }
 
-    nonisolated private static func suggestBirds(in image: UIImage) async throws -> [String] {
+    private func identifyBird(in image: UIImage, centerCrop: Bool) {
+        identification = .checking
+        Task {
+            do {
+                let names = try await Self.suggestBirds(in: image, centerCrop: centerCrop)
+                identification = names.isEmpty ? .noMatch(centerCrop: centerCrop) : .suggested(names)
+            } catch {
+                identification = .failed
+            }
+        }
+    }
+
+    nonisolated private static func suggestBirds(in image: UIImage, centerCrop: Bool) async throws -> [String] {
         // The camera can deliver upright display orientation separately from the pixel data.
         let orientation: CGImagePropertyOrientation = switch image.imageOrientation {
         case .up: .up
@@ -212,7 +223,7 @@ struct BirdCaptureView: View {
             throw CocoaError(.fileReadCorruptFile)
         }
         let classifier = try BirdSpecies(modelURL: model, labelsURL: labels)
-        return try classifier.suggestions(for: pixels.oriented(orientation))
+        return try classifier.suggestions(for: pixels.oriented(orientation), centerCrop: centerCrop)
     }
 
     private var holePicker: some View {
