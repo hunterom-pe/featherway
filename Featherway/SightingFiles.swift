@@ -133,9 +133,17 @@ struct SightingFiles {
             at: directory, includingPropertiesForKeys: nil, options: .skipsHiddenFiles
         )
         .compactMap { entry -> URL? in
-            if entry.pathExtension == "jpg" { return entry }
-            guard entry.pathExtension == "sighting" else { return nil }
-            return entry.appending(path: entry.deletingPathExtension().lastPathComponent + ".jpg")
+            let photo: URL
+            switch entry.pathExtension {
+            case "jpg": photo = entry
+            case "sighting":
+                photo = entry.appending(path: entry.deletingPathExtension().lastPathComponent + ".jpg")
+            default: return nil
+            }
+            guard (try? photo.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true else {
+                return nil
+            }
+            return photo
         }
         .sorted { $0.lastPathComponent > $1.lastPathComponent }
     }

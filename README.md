@@ -12,6 +12,8 @@ The approved design references are in `references/`. The home mockup drives the 
 
 ## QA for this milestone
 
+- Before external beta, the signed release archive and bundled offline model passed local checks. A 150-photo, 30 MB backup recovered from a simulated interrupted restore, preserved photos and details, and added no duplicates on repeat restore. The Files picker and restore after reinstall still need physical-device QA.
+
 - With three sightings of one named bird, one of another, and an unnamed photo, check that My Birds counts two named birds. Open a gallery and check First seen and Latest sighting. Edit a date and check the gallery and Recently seen order.
 
 - Import an older photo, check its suggested date, and save. Edit the sighting date and verify that History moves the same photo to the new day. Export and restore to check that the corrected date is preserved.
@@ -94,7 +96,7 @@ The approved design references are in `references/`. The home mockup drives the 
 
 Open this same folder in Codex or Claude Code and use one editor at a time. Start with `git status --short --branch`. Finish a handoff by recording the current branch and commit, build and QA results, and any open issues. Read `AGENTS.md` for shared scope and handoff details.
 
-The GitHub remote is configured as `origin`. The approved V0.0.38 checkpoint is on GitHub. Push each milestone after user approval and before starting the next phase. The existing planning documents in `Docs/` are kept out of Git. Wait for user QA before starting the next milestone.
+The GitHub remote is configured as `origin`. The approved V0.0.39 checkpoint is on GitHub. Push each milestone after user approval and before starting the next phase. The existing planning documents in `Docs/` are kept out of Git. Wait for user QA before starting the next milestone.
 
 ## Bird identification model
 
