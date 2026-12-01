@@ -1,7 +1,7 @@
 import AVFoundation
 import SwiftUI
 import UIKit
-import Vision
+import CoreImage
 
 struct BirdCaptureView: View {
     @Environment(\.dismiss) private var dismiss
@@ -167,7 +167,7 @@ struct BirdCaptureView: View {
         case .checking:
             ProgressView("Checking photo…")
         case .noMatch:
-            Text("No match among the bird names this pilot supports. You can enter a name or save it blank.")
+            Text("No confident bird match. You can enter a name or save it blank.")
                 .font(.footnote)
         case .suggested(let name):
             VStack(alignment: .leading, spacing: 8) {
@@ -200,22 +200,14 @@ struct BirdCaptureView: View {
         @unknown default: .up
         }
 
-        let handler: VNImageRequestHandler
-        if let pixels = image.cgImage {
-            handler = VNImageRequestHandler(cgImage: pixels, orientation: orientation)
-        } else if let pixels = image.ciImage {
-            handler = VNImageRequestHandler(ciImage: pixels, orientation: orientation)
-        } else {
+        let pixels = image.cgImage.map { CIImage(cgImage: $0) } ?? image.ciImage
+        guard let pixels,
+              let model = Bundle.main.url(forResource: "FeatherwayBirdSpecies", withExtension: "mlmodelc"),
+              let labels = Bundle.main.url(forResource: "BirdSpeciesLabels", withExtension: "json") else {
             throw CocoaError(.fileReadCorruptFile)
         }
-        let request = VNClassifyImageRequest()
-        try handler.perform([request])
-        let supportedBirds: Set<String> = [
-            "dove", "eagle", "heron", "hummingbird", "owl", "pigeon", "sparrow", "woodpecker"
-        ]
-        return request.results?
-            .filter { supportedBirds.contains($0.identifier) && $0.confidence >= 0.6 }
-            .max(by: { $0.confidence < $1.confidence })?.identifier.capitalized
+        let classifier = try BirdSpecies(modelURL: model, labelsURL: labels)
+        return try classifier.suggestion(for: pixels.oriented(orientation))
     }
 
     private var holePicker: some View {
