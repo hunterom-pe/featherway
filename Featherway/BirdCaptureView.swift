@@ -17,7 +17,8 @@ struct BirdCaptureView: View {
     @State private var saving = false
     @State private var saveFailed = false
 
-    init(round: ActiveRound?, recentCourses: [String], onSave: @escaping (URL) -> Void) {
+    init(round: ActiveRound?, recentCourses: [String], initialPhoto: UIImage?, onSave: @escaping (URL) -> Void) {
+        _stage = State(initialValue: initialPhoto.map(Stage.review) ?? .checking)
         _course = State(initialValue: round?.course ?? "")
         self.recentCourses = recentCourses
         self.onSave = onSave

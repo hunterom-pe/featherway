@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -16,7 +17,27 @@ struct HomeView: View {
     @State private var selectedTab = Tab.home
 
     private enum Tab { case home, myBirds, history }
-    @State private var showingCamera = false
+    @State private var captureSource: CaptureSource?
+    @State private var pickedPhoto: PhotosPickerItem?
+    @State private var photoImportFailed = false
+
+    private enum CaptureSource: Identifiable {
+        case camera, library(UIImage)
+
+        enum ID { case camera, library }
+
+        var id: ID {
+            switch self {
+            case .camera: .camera
+            case .library: .library
+            }
+        }
+
+        var image: UIImage? {
+            if case .library(let image) = self { return image }
+            return nil
+        }
+    }
 
     @State private var sightings: [URL] = []
     @State private var selectedBirdID: String?
@@ -105,8 +126,17 @@ struct HomeView: View {
             Text(backupMessage)
         }
         .task { loadSightings() }
-        .fullScreenCover(isPresented: $showingCamera) {
-            BirdCaptureView(round: round, recentCourses: recentCourses) { url in
+        .task(id: pickedPhoto) {
+            guard let item = pickedPhoto else { return }
+            await loadLibraryPhoto(item)
+        }
+        .alert("Couldn’t open that photo", isPresented: $photoImportFailed) {
+            Button("OK") {}
+        } message: {
+            Text("Try choosing the photo again.")
+        }
+        .fullScreenCover(item: $captureSource) { source in
+            BirdCaptureView(round: round, recentCourses: recentCourses, initialPhoto: source.image) { url in
                 detailsByURL[url] = SightingFiles.details(for: url)
                 sightings.insert(url, at: 0)
                 if loadFailed { loadSightings() }
@@ -159,7 +189,14 @@ struct HomeView: View {
         hero
 
         VStack(spacing: 8) {
-            actionButton("Spot a Bird", symbol: "camera", prominent: true) { showingCamera = true }
+            actionButton("Spot a Bird", symbol: "camera", prominent: true) { captureSource = .camera }
+                .disabled(pickedPhoto != nil)
+            PhotosPicker(selection: $pickedPhoto, matching: .images, preferredItemEncoding: .compatible) {
+                Label(pickedPhoto == nil ? "Choose from Photos" : "Opening photo…", systemImage: "photo")
+                    .font(.subheadline.weight(.medium))
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .disabled(pickedPhoto != nil)
             actionButton(round?.course ?? "Start a Round",
                          symbol: "flag", prominent: false) {
                 draftCourse = round?.course ?? ""
@@ -236,7 +273,8 @@ struct HomeView: View {
                 } description: {
                     Text("Save a bird photo to start your collection.")
                 } actions: {
-                    Button("Spot a Bird") { showingCamera = true }
+                    Button("Spot a Bird") { captureSource = .camera }
+                .disabled(pickedPhoto != nil)
                 }
             } else {
                 HStack {
@@ -676,6 +714,21 @@ struct HomeView: View {
             .overlay { SightingPhoto(url: url, isThumbnail: true) }
             .clipShape(.rect(cornerRadius: 11))
             .accessibilityHidden(true)
+    }
+
+    private func loadLibraryPhoto(_ item: PhotosPickerItem) async {
+        defer { if pickedPhoto == item { pickedPhoto = nil } }
+        do {
+            let data = try await item.loadTransferable(type: Data.self)
+            guard !Task.isCancelled else { return }
+            guard let data, let image = UIImage(data: data) else {
+                photoImportFailed = true
+                return
+            }
+            captureSource = .library(image)
+        } catch {
+            if !Task.isCancelled { photoImportFailed = true }
+        }
     }
 
     private func exportBackup() {
