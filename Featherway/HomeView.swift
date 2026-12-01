@@ -136,14 +136,14 @@ struct HomeView: View {
             Text("Try choosing the photo again.")
         }
         .fullScreenCover(item: $captureSource) { source in
-            BirdCaptureView(round: round, recentCourses: recentCourses, initialPhoto: source.image) { url in
+            BirdCaptureView(round: round, recentCourses: recentCourses, savedBirdNames: savedBirdNames, initialPhoto: source.image) { url in
                 detailsByURL[url] = SightingFiles.details(for: url)
                 sightings.insert(url, at: 0)
                 if loadFailed { loadSightings() }
             }
         }
         .sheet(item: $selectedPhoto) { photo in
-            SightingDetailView(url: photo.id, initial: photo.details) { updated in
+            SightingDetailView(url: photo.id, initial: photo.details, savedBirdNames: savedBirdNames) { updated in
                 detailsByURL[photo.id] = updated
                 if let selectedBirdID,
                    !BirdGroup.groups(for: sightings, details: detailsByURL).contains(where: { $0.id == selectedBirdID }) {
@@ -542,6 +542,12 @@ struct HomeView: View {
 
     private var savedCourses: [SightingLocation] {
         SightingLocation.distinctCourses(in: sightings, details: detailsByURL)
+    }
+
+    private var savedBirdNames: [String] {
+        BirdGroup.groups(for: sightings, details: detailsByURL)
+            .filter { !$0.id.isEmpty }
+            .map(\.name)
     }
 
     private var recentCourses: [String] {

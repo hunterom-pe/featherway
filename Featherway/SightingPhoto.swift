@@ -135,6 +135,7 @@ private struct SightingShareCard: Identifiable, Transferable {
 struct SightingDetailView: View {
     @Environment(\.dismiss) private var dismiss
     let url: URL
+    let savedBirdNames: [String]
     let onUpdate: (SightingDetails) -> Void
     let onDelete: () -> Void
     let onOpenLocationHistory: (String?, Int?) -> Void
@@ -159,12 +160,13 @@ struct SightingDetailView: View {
     @State private var preparingCard = false
     @State private var shareFailed = false
 
-    init(url: URL, initial: SightingDetails, onUpdate: @escaping (SightingDetails) -> Void,
+    init(url: URL, initial: SightingDetails, savedBirdNames: [String], onUpdate: @escaping (SightingDetails) -> Void,
          onDelete: @escaping () -> Void,
          onOpenLocationHistory: @escaping (String?, Int?) -> Void,
          onOpenDayHistory: @escaping (Date) -> Void,
          onOpenBirdGallery: @escaping () -> Void) {
         self.url = url
+        self.savedBirdNames = savedBirdNames
         self.onUpdate = onUpdate
         self.onDelete = onDelete
         self.onOpenLocationHistory = onOpenLocationHistory
@@ -343,6 +345,7 @@ struct SightingDetailView: View {
                 Form {
                     Section("Bird name") {
                         TextField("Optional", text: $name)
+                        SavedBirdNameChoices(names: savedBirdNames, selection: $name)
                         BirdIdentificationControl(birdName: $name, autoStart: mode == .identify) {
                             await SightingPhoto.load(url, maximumSize: 2400)
                         }

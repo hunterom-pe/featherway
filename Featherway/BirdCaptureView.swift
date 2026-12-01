@@ -10,6 +10,7 @@ struct BirdCaptureView: View {
     @State private var stage = Stage.checking
 
     let recentCourses: [String]
+    let savedBirdNames: [String]
     let onSave: (URL) -> Void
     @State private var course = ""
     @State private var hole: Int?
@@ -18,10 +19,11 @@ struct BirdCaptureView: View {
     @State private var saving = false
     @State private var saveFailed = false
 
-    init(round: ActiveRound?, recentCourses: [String], initialPhoto: UIImage?, onSave: @escaping (URL) -> Void) {
+    init(round: ActiveRound?, recentCourses: [String], savedBirdNames: [String], initialPhoto: UIImage?, onSave: @escaping (URL) -> Void) {
         _stage = State(initialValue: initialPhoto.map(Stage.review) ?? .checking)
         _course = State(initialValue: round?.course ?? "")
         self.recentCourses = recentCourses
+        self.savedBirdNames = savedBirdNames
         self.onSave = onSave
     }
 
@@ -71,6 +73,8 @@ struct BirdCaptureView: View {
                                 .textFieldStyle(.roundedBorder)
                                 .textInputAutocapitalization(.words)
                                 .submitLabel(.done)
+                                .disabled(saving)
+                            SavedBirdNameChoices(names: savedBirdNames, selection: $birdName)
                                 .disabled(saving)
                             BirdIdentificationControl(birdName: $birdName) { image }
                                 .disabled(saving)
@@ -365,5 +369,33 @@ struct BirdIdentificationControl: View {
         }
         let classifier = try BirdSpecies(modelURL: model, labelsURL: labels)
         return try classifier.suggestions(for: pixels.oriented(orientation), centerCrop: centerCrop)
+    }
+}
+
+struct SavedBirdNameChoices: View {
+    let names: [String]
+    @Binding var selection: String
+
+    var body: some View {
+        let query = selection.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !query.isEmpty, !names.contains(query) {
+            let matches = names.filter { $0.localizedStandardContains(query) }.prefix(3)
+            if !matches.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Saved bird names")
+                        .font(.caption)
+                        .foregroundStyle(HomeView.Palette.sage)
+                    ForEach(matches, id: \.self) { name in
+                        Button {
+                            selection = name
+                        } label: {
+                            Text(verbatim: name)
+                                .frame(minHeight: 44, alignment: .leading)
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                }
+            }
+        }
     }
 }
