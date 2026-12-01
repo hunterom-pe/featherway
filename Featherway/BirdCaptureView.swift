@@ -24,6 +24,7 @@ struct BirdCaptureView: View {
         _observedAt = State(initialValue: captureDate ?? .now)
         _stage = State(initialValue: initialPhoto.map(Stage.review) ?? .checking)
         _course = State(initialValue: round?.course ?? "")
+        _hole = State(initialValue: round?.lastSavedHole)
         self.recentCourses = recentCourses
         self.savedBirdNames = savedBirdNames
         self.onSave = onSave

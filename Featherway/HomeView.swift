@@ -151,7 +151,15 @@ struct HomeView: View {
         }
         .fullScreenCover(item: $captureSource) { source in
             BirdCaptureView(round: round, recentCourses: recentCourses, savedBirdNames: savedBirdNames, initialPhoto: source.image, captureDate: source.captureDate) { url in
-                detailsByURL[url] = SightingFiles.details(for: url)
+                let details = SightingFiles.details(for: url)
+                detailsByURL[url] = details
+                if let active = round {
+                    let updated = active.recording(details.location)
+                    if updated.lastSavedHole != active.lastSavedHole {
+                        ActiveRound.store(updated)
+                        round = updated
+                    }
+                }
                 sightings.insert(url, at: 0)
                 justSavedPhoto = url
                 if loadFailed { loadSightings() }
@@ -348,7 +356,8 @@ struct HomeView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(round == nil ? "Start" : "Save") {
                         if let updated = ActiveRound(course: draftCourse) {
-                            setRound(updated)
+                            let rememberedHole = updated.courseKey == round?.courseKey ? round?.lastSavedHole : nil
+                            setRound(ActiveRound(course: updated.course, lastSavedHole: rememberedHole))
                         }
                     }
                     .disabled(ActiveRound(course: draftCourse) == nil)

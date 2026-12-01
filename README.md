@@ -1,4 +1,4 @@
-# Featherway V0.0.40
+# Featherway V0.0.41
 
 Featherway is a native SwiftUI birdwatching app for golfers. On an iPhone running iOS 17 or later, Spot a Bird opens the native still camera. Use Photo opens a preview with optional bird name, golf course and hole number. Save Sighting keeps the photo in Featherway’s private collection on the iPhone. Discard Photo returns home.
 
@@ -11,6 +11,8 @@ Featherway is a native SwiftUI birdwatching app for golfers. On an iPhone runnin
 The approved design references are in `references/`. The home mockup drives the layout, and the Great Blue Heron sighting mockup informs the visual style. The app bundles cropped artwork and a heron mark derived from the home mockup. **Start a Round** sits below the primary action. The collection shows three sample species until the first save, then shows saved sightings newest first.
 
 ## QA for this milestone
+
+- Start a round and save a sighting on hole 7. Check that the next review starts on 7 and lets you change or clear it. Save another hole to update the default. End the round and restart at the same course to verify a blank hole. End the round again and save a sighting with a manually entered course and hole.
 
 - On an empty collection, check the example label on Home and both capture actions in My Birds and History. Save an unnamed sighting, tap View on Sighting saved, and verify it opens. From Home, use Beta Feedback to draft a note, then check its version and build in the share sheet.
 
@@ -68,7 +70,7 @@ The approved design references are in `references/`. The home mockup drives the 
 
 - Open a saved sighting from My Birds or History. Pinch to enlarge, drag to inspect details, and double-tap to return to the whole photo. Check portrait and landscape photos.
 
-- From Home, take a photo without starting a round. Select any hole on the review screen and save. For the next photo, verify the hole starts blank. Optionally start a round with a course and verify that only the course is prefilled after relaunch.
+- From Home, take a photo without starting a round. Select any hole on the review screen and save. Without a round, verify the next photo starts with a blank hole. Starting a round prefills the course, and the last hole explicitly saved at that course carries forward during the round.
 
 - Save three photos under the same bird name. My Birds should show one card with three sightings. Open it to see all three photos, then check that History lists three individual sightings. Editing a name should move that photo to its current group.
 

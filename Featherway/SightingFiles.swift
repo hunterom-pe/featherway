@@ -6,6 +6,10 @@ struct SightingLocation: Codable {
     let hole: Int?
 
     var courseKey: String {
+        Self.courseKey(for: course)
+    }
+
+    static func courseKey(for course: String) -> String {
         course.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ").lowercased()
     }
 
@@ -32,22 +36,35 @@ struct SightingLocation: Codable {
 
 struct ActiveRound {
     let course: String
+    let lastSavedHole: Int?
 
-    init?(course: String) {
+    init?(course: String, lastSavedHole: Int? = nil) {
         let trimmed = course.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
         self.course = trimmed
+        self.lastSavedHole = lastSavedHole.flatMap { (1...18).contains($0) ? $0 : nil }
+    }
+
+    var courseKey: String {
+        SightingLocation.courseKey(for: course)
+    }
+
+    func recording(_ location: SightingLocation?) -> ActiveRound {
+        guard let location, location.courseKey == courseKey, let hole = location.hole else { return self }
+        return ActiveRound(course: course, lastSavedHole: hole) ?? self
     }
 
     static func load(from defaults: UserDefaults = .standard) -> ActiveRound? {
         guard let values = defaults.dictionary(forKey: "activeRound"),
               let course = values["course"] as? String else { return nil }
-        return ActiveRound(course: course)
+        return ActiveRound(course: course, lastSavedHole: values["lastSavedHole"] as? Int)
     }
 
     static func store(_ round: ActiveRound?, in defaults: UserDefaults = .standard) {
         if let round {
-            defaults.set(["course": round.course], forKey: "activeRound")
+            var values: [String: Any] = ["course": round.course]
+            values["lastSavedHole"] = round.lastSavedHole
+            defaults.set(values, forKey: "activeRound")
         } else {
             defaults.removeObject(forKey: "activeRound")
         }
