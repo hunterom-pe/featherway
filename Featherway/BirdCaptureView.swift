@@ -271,7 +271,9 @@ struct RecentCourseChoices: View {
 
 struct BirdIdentificationControl: View {
     @Binding var birdName: String
+    var autoStart = false
     let loadImage: () async -> UIImage?
+    @State private var startedAutomatically = false
 
     @State private var identification = Identification.idle
 
@@ -280,44 +282,51 @@ struct BirdIdentificationControl: View {
     }
 
     var body: some View {
-        switch identification {
-        case .idle, .failed:
-            if case .failed = identification {
-                Text("Couldn’t check this photo. Try again or enter a name.")
+        Group {
+            switch identification {
+            case .idle, .failed:
+                if case .failed = identification {
+                    Text("Couldn’t check this photo. Try again or enter a name.")
+                        .font(.footnote)
+                }
+                Button("Suggest Bird Name", systemImage: "sparkles") {
+                    identifyBird(centerCrop: false)
+                }
+            case .checking:
+                ProgressView("Checking photo…")
+            case .noMatch(let centerCrop):
+                Text("No confident bird match. You can enter a name or save it blank.")
                     .font(.footnote)
-            }
-            Button("Suggest Bird Name", systemImage: "sparkles") {
-                identifyBird(centerCrop: false)
-            }
-        case .checking:
-            ProgressView("Checking photo…")
-        case .noMatch(let centerCrop):
-            Text("No confident bird match. You can enter a name or save it blank.")
-                .font(.footnote)
-            if !centerCrop {
-                Button("Try Center Crop", systemImage: "crop") {
-                    identifyBird(centerCrop: true)
-                }
-                .accessibilityHint("Checks the center of the photo for a bird.")
-                }
-        case .suggested(let names):
-            VStack(alignment: .leading, spacing: 8) {
-                Text(names.count == 1 ? "Possible match" : "Possible matches")
-                    .font(.subheadline.weight(.semibold))
-                ForEach(names, id: \.self) { name in
-                    Button {
-                        birdName = name
-                        identification = .idle
-                    } label: {
-                        Label(name, systemImage: "plus.circle")
-                            .frame(minHeight: 44)
+                if !centerCrop {
+                    Button("Try Center Crop", systemImage: "crop") {
+                        identifyBird(centerCrop: true)
                     }
-                    .accessibilityHint("Fills in the bird name.")
+                    .accessibilityHint("Checks the center of the photo for a bird.")
+                    }
+            case .suggested(let names):
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(names.count == 1 ? "Possible match" : "Possible matches")
+                        .font(.subheadline.weight(.semibold))
+                    ForEach(names, id: \.self) { name in
+                        Button {
+                            birdName = name
+                            identification = .idle
+                        } label: {
+                            Label(name, systemImage: "plus.circle")
+                                .frame(minHeight: 44)
+                        }
+                        .accessibilityHint("Fills in the bird name.")
+                    }
+                    Button("Skip") { identification = .idle }
+                        .frame(minHeight: 44)
                 }
-                Button("Skip") { identification = .idle }
-                    .frame(minHeight: 44)
+                .buttonStyle(.bordered)
             }
-            .buttonStyle(.bordered)
+        }
+        .task {
+            guard autoStart, !startedAutomatically else { return }
+            startedAutomatically = true
+            identifyBird(centerCrop: false)
         }
     }
 

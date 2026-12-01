@@ -1,4 +1,4 @@
-# Featherway V0.0.34
+# Featherway V0.0.35
 
 Featherway is a native SwiftUI birdwatching app for golfers. On an iPhone running iOS 17 or later, Spot a Bird opens the native still camera. Use Photo opens a preview with optional bird name, golf course and hole number. Save Sighting keeps the photo in Featherway’s private collection on the iPhone. Discard Photo returns home.
 
@@ -11,6 +11,8 @@ Featherway is a native SwiftUI birdwatching app for golfers. On an iPhone runnin
 The approved design references are in `references/`. The home mockup drives the layout, and the Great Blue Heron sighting mockup informs the visual style. The app bundles cropped artwork and a heron mark derived from the home mockup. **Start a Round** sits below the primary action. The collection shows three sample species until the first save, then shows saved sightings newest first.
 
 ## QA for this milestone
+
+- Open an unnamed saved photo and tap Identify Bird. Check that the editor starts a suggestion automatically. Choose a name and save, or cancel to keep the sighting unnamed.
 
 - Open a saved sighting in History or My Birds. Tap Edit, then Suggest Bird Name. Choose a match and tap Save. Check the new name in My Birds. Repeat with Cancel to verify the saved name is preserved.
 
@@ -84,7 +86,7 @@ The approved design references are in `references/`. The home mockup drives the 
 
 Open this same folder in Codex or Claude Code and use one editor at a time. Start with `git status --short --branch`. Finish a handoff by recording the current branch and commit, build and QA results, and any open issues. Read `AGENTS.md` for shared scope and handoff details.
 
-The GitHub remote is configured as `origin`. The approved V0.0.33 checkpoint is on GitHub. Push each milestone after user approval and before starting the next phase. The existing planning documents in `Docs/` are kept out of Git. Wait for user QA before starting the next milestone.
+The GitHub remote is configured as `origin`. The approved V0.0.34 checkpoint is on GitHub. Push each milestone after user approval and before starting the next phase. The existing planning documents in `Docs/` are kept out of Git. Wait for user QA before starting the next milestone.
 
 ## Bird identification model
 

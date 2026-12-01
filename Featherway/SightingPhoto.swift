@@ -142,6 +142,7 @@ struct SightingDetailView: View {
     let onOpenBirdGallery: () -> Void
     @State private var details: SightingDetails
     @State private var editing = false
+    @State private var identifyOnOpen = false
     @State private var notes = ""
     @State private var name = ""
     @State private var course = ""
@@ -187,6 +188,11 @@ struct SightingDetailView: View {
                     Text("Your bird photo")
                         .font(.system(.title, design: .serif))
                         .accessibilityAddTraits(.isHeader)
+                    Button("Identify Bird", systemImage: "sparkles") {
+                        openEditor(identify: true)
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(preparingCard)
                 }
                 if let date = SightingFiles.savedAt(for: url) {
                     Button {
@@ -263,13 +269,8 @@ struct SightingDetailView: View {
                     .disabled(preparingCard)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Edit") {
-                        name = details.name ?? ""
-                        course = details.location?.course ?? ""
-                        hole = details.location?.hole
-                        notes = details.notes ?? ""
-                        editing = true
-                    }
+                    Button("Edit") { openEditor() }
+                        .disabled(preparingCard)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
@@ -337,7 +338,7 @@ struct SightingDetailView: View {
                 Form {
                     Section("Bird name") {
                         TextField("Optional", text: $name)
-                        BirdIdentificationControl(birdName: $name) {
+                        BirdIdentificationControl(birdName: $name, autoStart: identifyOnOpen) {
                             await SightingPhoto.load(url, maximumSize: 2400)
                         }
                     }
@@ -413,6 +414,15 @@ struct SightingDetailView: View {
             return
         }
         shareCard = SightingShareCard(image: image, jpeg: jpeg)
+    }
+
+    private func openEditor(identify: Bool = false) {
+        name = details.name ?? ""
+        course = details.location?.course ?? ""
+        hole = details.location?.hole
+        notes = details.notes ?? ""
+        identifyOnOpen = identify
+        editing = true
     }
 
     private func save() {
