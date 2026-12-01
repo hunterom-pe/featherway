@@ -388,6 +388,11 @@ struct HomeView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    private struct HistoryRowID: Hashable {
+        let photo: URL
+        let date: Date?
+    }
+
     private var history: some View {
         LazyVStack(alignment: .leading, spacing: 12) {
             Text("History")
@@ -502,6 +507,8 @@ struct HomeView: View {
                         .accessibilityAddTraits(.isHeader)
                         .padding(.top, 4)
                     ForEach(historyOldestFirst && day.id != nil ? Array(day.photos.reversed()) : day.photos, id: \.self) { url in
+                        let detail = details(for: url)
+                        let date = detail.observedAt ?? SightingFiles.savedAt(for: url)
                         Button {
                             openPhoto(url)
                         } label: {
@@ -509,9 +516,9 @@ struct HomeView: View {
                                 thumbnail(url)
                                     .frame(width: 70)
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(verbatim: details(for: url).name ?? "Unnamed sighting")
+                                    Text(verbatim: detail.name ?? "Unnamed sighting")
                                         .font(.system(.headline, design: .serif))
-                                    if !query.isEmpty, let notes = details(for: url).notes,
+                                    if !query.isEmpty, let notes = detail.notes,
                                        let match = notes.range(of: query, options: [.caseInsensitive, .diacriticInsensitive], locale: .current) {
                                         let start = notes.index(match.lowerBound, offsetBy: -24, limitedBy: notes.startIndex) ?? notes.startIndex
                                         Text(verbatim: (start == notes.startIndex ? "" : "…") + String(notes[start...]))
@@ -519,12 +526,12 @@ struct HomeView: View {
                                             .foregroundStyle(Palette.sage)
                                             .lineLimit(2)
                                     }
-                                    if let location = detailsByURL[url]?.location {
+                                    if let location = detail.location {
                                         Text(verbatim: location.displayText)
                                             .font(.subheadline)
                                     }
-                                    if let date = sightingDate(url) {
-                                        Text(date.formatted(date: .omitted, time: .shortened))
+                                    if let date {
+                                        Text(verbatim: date.formatted(date: .omitted, time: .shortened))
                                             .font(.subheadline)
                                             .foregroundStyle(Palette.sage)
                                     }
@@ -537,6 +544,7 @@ struct HomeView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .id(HistoryRowID(photo: url, date: date))
                         Divider()
                     }
                 }
