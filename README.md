@@ -12,7 +12,7 @@ The approved design references are in `references/`. The home mockup drives the 
 
 ## QA for this milestone
 
-- Open a clear bird photo with Choose from Photos. In review, tap Suggest Bird Name. If a suggestion appears, try Use Suggestion, then edit the populated name. Try a difficult or unrelated photo and verify you can still save manually. The pilot recognizes a small set of broad bird names on-device.
+- Open a clear bird photo with Choose from Photos. In review, tap Suggest Bird Name. If a suggestion appears, try Use Suggestion, then edit the populated name. Try a difficult or unrelated photo and verify you can still save manually. The pilot recognizes a small set of broad bird names on-device, including heron and owl. Cardinal is outside its supported labels. Use a heron photo to check the suggested-name workflow.
 
 - On iPhone, cancel Choose from Photos once. Open it again, select a photo, select a hole, and save it. Check History for the imported sighting and take a second photo using Spot a Bird to verify the camera path. Imported sightings use the time they are saved.
 

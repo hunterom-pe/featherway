@@ -18,7 +18,7 @@ struct BirdCaptureView: View {
     @State private var identification = Identification.idle
 
     private enum Identification {
-        case idle, checking, unavailable, suggested(String)
+        case idle, checking, noMatch, failed, suggested(String)
     }
     @State private var saving = false
     @State private var saveFailed = false
@@ -147,22 +147,27 @@ struct BirdCaptureView: View {
     @ViewBuilder
     private func identificationControl(for image: UIImage) -> some View {
         switch identification {
-        case .idle:
+        case .idle, .failed:
+            if case .failed = identification {
+                Text("Couldn’t check this photo. Try again or enter a name.")
+                    .font(.footnote)
+            }
             Button("Suggest Bird Name", systemImage: "sparkles") {
                 identification = .checking
                 Task {
-                    if let name = await Self.suggestBird(in: image) {
-                        identification = .suggested(name)
-                    } else {
-                        identification = .unavailable
+                    do {
+                        let name = try await Self.suggestBird(in: image)
+                        identification = name.map(Identification.suggested) ?? .noMatch
+                    } catch {
+                        identification = .failed
                     }
                 }
             }
             .disabled(saving)
         case .checking:
             ProgressView("Checking photo…")
-        case .unavailable:
-            Text("No bird suggestion. You can enter a name or save it blank.")
+        case .noMatch:
+            Text("No match among the bird names this pilot supports. You can enter a name or save it blank.")
                 .font(.footnote)
         case .suggested(let name):
             VStack(alignment: .leading, spacing: 8) {
@@ -181,15 +186,13 @@ struct BirdCaptureView: View {
         }
     }
 
-    nonisolated private static func suggestBird(in image: UIImage) async -> String? {
-        guard let pixels = CIImage(image: image, options: [.applyOrientationProperty: true]) else { return nil }
+    nonisolated private static func suggestBird(in image: UIImage) async throws -> String? {
+        guard let pixels = CIImage(image: image, options: [.applyOrientationProperty: true]) else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
         let request = VNClassifyImageRequest()
         let handler = VNImageRequestHandler(ciImage: pixels)
-        do {
-            try handler.perform([request])
-        } catch {
-            return nil
-        }
+        try handler.perform([request])
         let supportedBirds: Set<String> = [
             "dove", "eagle", "heron", "hummingbird", "owl", "pigeon", "sparrow", "woodpecker"
         ]
