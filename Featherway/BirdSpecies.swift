@@ -12,7 +12,7 @@ struct BirdSpecies {
         labels = try JSONDecoder().decode([String?].self, from: Data(contentsOf: labelsURL))
     }
 
-    func suggestion(for image: CIImage) throws -> String? {
+    func suggestions(for image: CIImage) throws -> [String] {
         guard let pixels = CIContext().createCGImage(image, from: image.extent) else {
             throw CocoaError(.fileReadCorruptFile)
         }
@@ -41,8 +41,19 @@ struct BirdSpecies {
         let features = try MLDictionaryFeatureProvider(dictionary: ["hub_input_images": input])
         guard let scores = try model.prediction(from: features).featureValue(for: "prediction")?.multiArrayValue,
               scores.count == labels.count else { throw CocoaError(.fileReadCorruptFile) }
-        guard let best = (0..<scores.count).max(by: { scores[$0].doubleValue < scores[$1].doubleValue }),
-              scores[best].doubleValue >= 0.6 else { return nil }
-        return labels[best]
+        let predictions = labels.enumerated().map { ($0.element, scores[$0.offset].doubleValue) }
+        return Self.rankedSuggestions(predictions)
+    }
+
+    static func rankedSuggestions(_ predictions: [(name: String?, score: Double)]) -> [String] {
+        let ranked = predictions.filter { $0.score.isFinite && $0.score >= 0.10 }
+            .sorted { $0.score > $1.score }
+        guard let lead = ranked.first, lead.name != nil, lead.score >= 0.60 else { return [] }
+
+        var seen = Set<String>()
+        return Array(ranked.compactMap { prediction in
+            guard let name = prediction.name, seen.insert(name).inserted else { return nil }
+            return name
+        }.prefix(3))
     }
 }
