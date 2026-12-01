@@ -9,6 +9,7 @@ struct BirdCaptureView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var stage = Stage.checking
 
+    let round: ActiveRound?
     let recentCourses: [String]
     let savedBirdNames: [String]
     let onSave: (URL) -> Void
@@ -25,6 +26,7 @@ struct BirdCaptureView: View {
         _stage = State(initialValue: initialPhoto.map(Stage.review) ?? .checking)
         _course = State(initialValue: round?.course ?? "")
         _hole = State(initialValue: round?.lastSavedHole)
+        self.round = round
         self.recentCourses = recentCourses
         self.savedBirdNames = savedBirdNames
         self.onSave = onSave
@@ -105,7 +107,10 @@ struct BirdCaptureView: View {
                         saving = true
                         Task {
                             do {
-                                let url = try await Self.save(image, name: birdName, notes: notes, observedAt: observedAt, location: SightingLocation(course: course, hole: hole))
+                                let location = SightingLocation(course: course, hole: hole)
+                                let roundID = location?.courseKey == round?.courseKey ? round?.id : nil
+                                let url = try await Self.save(image, name: birdName, notes: notes,
+                                                              observedAt: observedAt, location: location, roundID: roundID)
                                 onSave(url)
                                 dismiss()
                             } catch {
@@ -176,11 +181,11 @@ struct BirdCaptureView: View {
         .disabled(saving)
     }
 
-    nonisolated private static func save(_ image: UIImage, name: String, notes: String, observedAt: Date, location: SightingLocation?) async throws -> URL {
+    nonisolated private static func save(_ image: UIImage, name: String, notes: String, observedAt: Date, location: SightingLocation?, roundID: UUID?) async throws -> URL {
         guard let jpeg = image.jpegData(compressionQuality: 0.9) else {
             throw CocoaError(.fileWriteUnknown)
         }
-        return try SightingFiles.local.save(jpeg, name: name, location: location, notes: notes, observedAt: observedAt)
+        return try SightingFiles.local.save(jpeg, name: name, location: location, notes: notes, observedAt: observedAt, roundID: roundID)
     }
 
     @MainActor

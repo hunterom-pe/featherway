@@ -15,6 +15,13 @@ struct HomeView: View {
     @State private var showingBackupMessage = false
 
     @State private var showingRound = false
+    @State private var showingJournal = false
+    @State private var roundNotes = ""
+    @State private var roundScore = ""
+    @State private var roundSaveFailed = false
+    @State private var journalLoadFailed = false
+    @State private var completedRounds: [CompletedRound] = []
+    @State private var journalPhoto: URL?
     @State private var round = ActiveRound.load()
     @State private var draftCourse = ""
 
@@ -205,6 +212,14 @@ struct HomeView: View {
                 selectedPhoto = nil
             }
         }
+        .sheet(isPresented: $showingJournal, onDismiss: {
+            if let url = journalPhoto {
+                journalPhoto = nil
+                openPhoto(url)
+            }
+        }) {
+            roundJournal
+        }
         .sheet(isPresented: $showingRound) {
             roundEditor
         }
@@ -221,13 +236,22 @@ struct HomeView: View {
             actionButton(round?.course ?? "Start a Round",
                          symbol: "flag", prominent: false) {
                 draftCourse = round?.course ?? ""
+                roundNotes = ""
+                roundScore = ""
                 showingRound = true
             }
         }
 
+        Button {
+            showingJournal = true
+        } label: {
+            Label("Round Journal", systemImage: "book.closed")
+                .frame(minHeight: 44)
+        }
+
         Menu {
             Button("Export Backup", systemImage: "square.and.arrow.up") { exportBackup() }
-                .disabled(sightings.isEmpty || loadFailed)
+                .disabled((sightings.isEmpty && completedRounds.isEmpty) || loadFailed || journalLoadFailed)
             Button("Restore Backup", systemImage: "square.and.arrow.down") { importingBackup = true }
         } label: {
             Label(backupBusy ? "Working…" : "Collection Backup", systemImage: "externaldrive")
@@ -341,8 +365,10 @@ struct HomeView: View {
                 } footer: {
                     Text("Use this course for new sightings. Choose a hole when you take a photo.")
                 }
-                if round != nil {
-                    Button("End Round") { setRound(nil) }
+                if let round {
+                    NavigationLink("End Round") {
+                        finishRound(round)
+                    }
                 }
             }
             .scrollContentBackground(.hidden)
@@ -357,7 +383,8 @@ struct HomeView: View {
                     Button(round == nil ? "Start" : "Save") {
                         if let updated = ActiveRound(course: draftCourse) {
                             let rememberedHole = updated.courseKey == round?.courseKey ? round?.lastSavedHole : nil
-                            setRound(ActiveRound(course: updated.course, lastSavedHole: rememberedHole))
+                            setRound(ActiveRound(course: updated.course, lastSavedHole: rememberedHole,
+                                                 id: round?.id ?? updated.id, startedAt: round?.startedAt ?? updated.startedAt))
                         }
                     }
                     .disabled(ActiveRound(course: draftCourse) == nil)
@@ -371,6 +398,139 @@ struct HomeView: View {
         ActiveRound.store(updated)
         round = updated
         showingRound = false
+    }
+
+    private func finishRound(_ active: ActiveRound) -> some View {
+        Form {
+            Section(active.course) {
+                TextField("Total score (optional)", text: $roundScore)
+                    .keyboardType(.numberPad)
+                TextField("Round notes (optional)", text: $roundNotes, axis: .vertical)
+                    .lineLimit(3...6)
+            }
+            Button("Save Round") {
+                let entry = CompletedRound(active, notes: roundNotes, totalScore: Int(roundScore))
+                do {
+                    try SightingFiles.local.saveRound(entry)
+                    loadRounds()
+                    setRound(nil)
+                } catch {
+                    roundSaveFailed = true
+                }
+            }
+            .disabled(!roundScore.isEmpty && (Int(roundScore) ?? 0) < 1)
+        }
+        .navigationTitle("Finish Round")
+        .alert("Couldn’t save this round", isPresented: $roundSaveFailed) {
+            Button("OK") {}
+        } message: {
+            Text("Your round is still active. Try saving again.")
+        }
+    }
+
+    private var roundJournal: some View {
+        NavigationStack {
+            List {
+                if journalLoadFailed {
+                    Button("Couldn’t load rounds. Try again") { loadRounds() }
+                } else if completedRounds.isEmpty {
+                    ContentUnavailableView("No completed rounds yet", systemImage: "flag",
+                                           description: Text("Finish a round to see it here."))
+                } else {
+                    Section("Course Passport") {
+                        let byCourse = Dictionary(grouping: completedRounds) { SightingLocation.courseKey(for: $0.course) }
+                        ForEach(byCourse.keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }, id: \.self) { key in
+                            if let entries = byCourse[key], let course = entries.first?.course {
+                                NavigationLink {
+                                    coursePassport(course, rounds: entries)
+                                } label: {
+                                    LabeledContent(course, value: entries.count == 1 ? "1 round" : "\(entries.count) rounds")
+                                }
+                            }
+                        }
+                    }
+                    Section("Completed rounds") {
+                        ForEach(completedRounds) { entry in
+                            roundLink(entry)
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Round Journal")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Done") { showingJournal = false }
+                }
+            }
+        }
+        .tint(Palette.forest)
+    }
+
+    private func coursePassport(_ course: String, rounds: [CompletedRound]) -> some View {
+        let ids = Set(rounds.map(\.id))
+        let photos = sightings.filter { url in
+            detailsByURL[url]?.roundID.map { ids.contains($0) } ?? false
+        }
+        let namedCount = BirdGroup.groups(for: photos, details: detailsByURL).filter { !$0.id.isEmpty }.count
+        return List {
+            Section {
+                LabeledContent("Rounds", value: rounds.count.formatted())
+                LabeledContent("Sightings", value: photos.count.formatted())
+                LabeledContent("Named birds", value: namedCount.formatted())
+            }
+            Section("Rounds") {
+                ForEach(rounds) { entry in
+                    roundLink(entry)
+                }
+            }
+        }
+        .navigationTitle(course)
+    }
+
+    private func roundLink(_ entry: CompletedRound) -> some View {
+        NavigationLink {
+            roundDetails(entry)
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(verbatim: entry.course)
+                Text(entry.startedAt.formatted(date: .abbreviated, time: .omitted))
+                    .font(.subheadline)
+                    .foregroundStyle(Palette.sage)
+            }
+        }
+    }
+
+    private func roundDetails(_ entry: CompletedRound) -> some View {
+        let photos = sightings.filter { detailsByURL[$0]?.roundID == entry.id }
+        return List {
+            Section {
+                LabeledContent("Date", value: entry.startedAt.formatted(date: .long, time: .omitted))
+                if let score = entry.totalScore {
+                    LabeledContent("Total score", value: score.formatted())
+                }
+                if let notes = entry.notes {
+                    Text(verbatim: notes)
+                }
+            }
+            Section("Sightings") {
+                if photos.isEmpty {
+                    Text("No sightings saved during this round.")
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(photos, id: \.self) { photo in
+                    Button {
+                        journalPhoto = photo
+                        showingJournal = false
+                    } label: {
+                        HStack {
+                            thumbnail(photo).frame(width: 60)
+                            Text(verbatim: details(for: photo).name ?? "Unnamed sighting")
+                        }
+                    }
+                }
+            }
+        }
+        .navigationTitle(entry.course)
     }
 
     private func myBirds(_ groups: [BirdGroup]) -> some View {
@@ -906,9 +1066,14 @@ struct HomeView: View {
                 backupBusy = false
             }
             do {
-                let count = try await SightingFiles.local.restoreBackup(from: url)
-                reportBackup(count == 0 ? "This backup added no new sightings." :
-                    count == 1 ? "Restored 1 sighting." : "Restored \(count) sightings.")
+                let restored = try await SightingFiles.local.restoreBackup(from: url)
+                if restored.sightings == 0 && restored.rounds == 0 {
+                    reportBackup("This backup added no new sightings or rounds.")
+                } else {
+                    let photos = restored.sightings == 1 ? "1 sighting" : "\(restored.sightings) sightings"
+                    let rounds = restored.rounds == 1 ? "1 round" : "\(restored.rounds) rounds"
+                    reportBackup("Restored \(photos) and \(rounds).")
+                }
             } catch {
                 reportBackup("Restore couldn’t finish. Check the backup and available storage, then try again. Sightings already restored will be skipped.")
             }
@@ -920,7 +1085,20 @@ struct HomeView: View {
         showingBackupMessage = true
     }
 
+    private func loadRounds() {
+        do {
+            completedRounds = try SightingFiles.local.completedRounds()
+            journalLoadFailed = false
+            if let round, completedRounds.contains(where: { $0.id == round.id }) {
+                setRound(nil)
+            }
+        } catch {
+            journalLoadFailed = true
+        }
+    }
+
     private func loadSightings() {
+        loadRounds()
         do {
             let photos = try SightingFiles.local.list()
             detailsByURL = Dictionary(uniqueKeysWithValues: photos.map { ($0, SightingFiles.details(for: $0)) })

@@ -444,7 +444,7 @@ struct SightingDetailView: View {
 
     private func save() {
         let observedAt = SightingFiles.sightingTimestamp(day: observedDay, time: observedTime)
-        let updated = SightingDetails(name: name, location: SightingLocation(course: course, hole: hole), notes: notes, observedAt: observedAt)
+        let updated = SightingDetails(name: name, location: SightingLocation(course: course, hole: hole), notes: notes, observedAt: observedAt, roundID: details.roundID)
         do {
             try SightingFiles.update(updated, for: url)
             details = updated

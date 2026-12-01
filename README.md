@@ -1,4 +1,4 @@
-# Featherway V0.0.41
+# Featherway V0.0.42
 
 Featherway is a native SwiftUI birdwatching app for golfers. On an iPhone running iOS 17 or later, Spot a Bird opens the native still camera. Use Photo opens a preview with optional bird name, golf course and hole number. Save Sighting keeps the photo in Featherway’s private collection on the iPhone. Discard Photo returns home.
 
@@ -11,6 +11,8 @@ Featherway is a native SwiftUI birdwatching app for golfers. On an iPhone runnin
 The approved design references are in `references/`. The home mockup drives the layout, and the Great Blue Heron sighting mockup informs the visual style. The app bundles cropped artwork and a heron mark derived from the home mockup. **Start a Round** sits below the primary action. The collection shows three sample species until the first save, then shows saved sightings newest first.
 
 ## QA for this milestone
+
+- Start a round, save a sighting at its course, and end the round with an optional note and total score. Open Round Journal and verify the entry and its photo. Complete another round at the same course and check Course Passport totals. Export and restore to verify rounds and sightings stay linked. Sightings saved before this update are not automatically assigned to rounds.
 
 - Start a round and save a sighting on hole 7. Check that the next review starts on 7 and lets you change or clear it. Save another hole to update the default. End the round and restart at the same course to verify a blank hole. End the round again and save a sighting with a manually entered course and hole.
 

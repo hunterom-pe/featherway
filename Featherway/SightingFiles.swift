@@ -35,12 +35,16 @@ struct SightingLocation: Codable {
 }
 
 struct ActiveRound {
+    let id: UUID
+    let startedAt: Date
     let course: String
     let lastSavedHole: Int?
 
-    init?(course: String, lastSavedHole: Int? = nil) {
+    init?(course: String, lastSavedHole: Int? = nil, id: UUID = UUID(), startedAt: Date = .now) {
         let trimmed = course.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
+        self.id = id
+        self.startedAt = startedAt
         self.course = trimmed
         self.lastSavedHole = lastSavedHole.flatMap { (1...18).contains($0) ? $0 : nil }
     }
@@ -51,18 +55,22 @@ struct ActiveRound {
 
     func recording(_ location: SightingLocation?) -> ActiveRound {
         guard let location, location.courseKey == courseKey, let hole = location.hole else { return self }
-        return ActiveRound(course: course, lastSavedHole: hole) ?? self
+        return ActiveRound(course: course, lastSavedHole: hole, id: id, startedAt: startedAt) ?? self
     }
 
     static func load(from defaults: UserDefaults = .standard) -> ActiveRound? {
         guard let values = defaults.dictionary(forKey: "activeRound"),
               let course = values["course"] as? String else { return nil }
-        return ActiveRound(course: course, lastSavedHole: values["lastSavedHole"] as? Int)
+        let id = (values["id"] as? String).flatMap(UUID.init(uuidString:))
+        let round = ActiveRound(course: course, lastSavedHole: values["lastSavedHole"] as? Int,
+                                id: id ?? UUID(), startedAt: values["startedAt"] as? Date ?? .now)
+        if id == nil { store(round, in: defaults) }
+        return round
     }
 
     static func store(_ round: ActiveRound?, in defaults: UserDefaults = .standard) {
         if let round {
-            var values: [String: Any] = ["course": round.course]
+            var values: [String: Any] = ["course": round.course, "id": round.id.uuidString, "startedAt": round.startedAt]
             values["lastSavedHole"] = round.lastSavedHole
             defaults.set(values, forKey: "activeRound")
         } else {
@@ -71,10 +79,30 @@ struct ActiveRound {
     }
 }
 
+struct CompletedRound: Codable, Identifiable {
+    let id: UUID
+    let course: String
+    let startedAt: Date
+    let endedAt: Date
+    let notes: String?
+    let totalScore: Int?
+
+    init(_ active: ActiveRound, notes: String, totalScore: Int?, endedAt: Date = .now) {
+        id = active.id
+        course = active.course
+        startedAt = active.startedAt
+        self.endedAt = endedAt
+        let text = notes.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.notes = text.isEmpty ? nil : text
+        self.totalScore = totalScore
+    }
+}
+
 struct SightingDetails: Codable {
     let name: String?
     let notes: String?
     let observedAt: Date?
+    let roundID: UUID?
     let location: SightingLocation?
 
     func matches(_ query: String) -> Bool {
@@ -85,13 +113,14 @@ struct SightingDetails: Codable {
         }
     }
 
-    init(name: String?, location: SightingLocation?, notes: String? = nil, observedAt: Date? = nil) {
+    init(name: String?, location: SightingLocation?, notes: String? = nil, observedAt: Date? = nil, roundID: UUID? = nil) {
         let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         self.name = trimmed.isEmpty ? nil : trimmed
         let observation = notes?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         self.notes = observation.isEmpty ? nil : observation
         self.location = location
         self.observedAt = observedAt
+        self.roundID = roundID
     }
 }
 
@@ -165,13 +194,13 @@ struct SightingFiles {
         .sorted { $0.lastPathComponent > $1.lastPathComponent }
     }
 
-    func save(_ jpeg: Data, name: String = "", location: SightingLocation? = nil, notes: String? = nil, observedAt: Date? = nil, at date: Date = .now) throws -> URL {
+    func save(_ jpeg: Data, name: String = "", location: SightingLocation? = nil, notes: String? = nil, observedAt: Date? = nil, roundID: UUID? = nil, at date: Date = .now) throws -> URL {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let milliseconds = Int64(date.timeIntervalSince1970 * 1000)
         let id = "\(milliseconds)-\(UUID().uuidString)"
         let filename = id + ".jpg"
-        let details = SightingDetails(name: name, location: location, notes: notes, observedAt: observedAt)
-        if details.name == nil && location == nil && details.notes == nil && observedAt == nil {
+        let details = SightingDetails(name: name, location: location, notes: notes, observedAt: observedAt, roundID: roundID)
+        if details.name == nil && location == nil && details.notes == nil && observedAt == nil && roundID == nil {
             let url = directory.appending(path: filename)
             try jpeg.write(to: url, options: .atomic)
             return url
@@ -195,9 +224,24 @@ struct SightingFiles {
         return destination.appending(path: filename)
     }
 
+    func completedRounds() throws -> [CompletedRound] {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        return try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+            .filter { $0.lastPathComponent.hasPrefix("round-") && $0.pathExtension == "json" }
+            .map { try JSONDecoder().decode(CompletedRound.self, from: Data(contentsOf: $0)) }
+            .sorted { $0.endedAt > $1.endedAt }
+    }
+
+    func saveRound(_ round: CompletedRound) throws {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let file = directory.appending(path: "round-" + round.id.uuidString + ".json")
+        try JSONEncoder().encode(round).write(to: file, options: .atomic)
+    }
+
     private struct Backup: Codable {
         let version: Int
         let sightings: [Entry]
+        let rounds: [CompletedRound]?
 
         struct Entry: Codable {
             let id: String
@@ -213,10 +257,10 @@ struct SightingFiles {
         }
         let encoder = PropertyListEncoder()
         encoder.outputFormat = .binary
-        return try encoder.encode(Backup(version: 1, sightings: entries))
+        return try encoder.encode(Backup(version: 1, sightings: entries, rounds: try completedRounds()))
     }
 
-    func restoreBackup(from file: URL) async throws -> Int {
+    func restoreBackup(from file: URL) async throws -> (sightings: Int, rounds: Int) {
         let hasAccess = file.startAccessingSecurityScopedResource()
         defer { if hasAccess { file.stopAccessingSecurityScopedResource() } }
         let data = try Data(contentsOf: file, options: .mappedIfSafe)
@@ -236,7 +280,13 @@ struct SightingFiles {
             _ = try savePackage(entry.jpeg, id: entry.id, details: entry.details)
             restored += 1
         }
-        return restored
+        var existingRounds = Set(try completedRounds().map(\.id))
+        var restoredRounds = 0
+        for round in backup.rounds ?? [] where existingRounds.insert(round.id).inserted {
+            try saveRound(round)
+            restoredRounds += 1
+        }
+        return (restored, restoredRounds)
     }
 
     static func sightingTimestamp(day: Date, time: Date, calendar: Calendar = .current) -> Date {
