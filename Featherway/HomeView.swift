@@ -62,13 +62,13 @@ struct HomeView: View {
         case recent = "Recently seen"
         case frequent = "Most sightings"
 
-        func ranksBefore(_ lhs: BirdGroup, _ rhs: BirdGroup) -> Bool {
+        func ranksBefore(_ lhs: BirdGroup, _ rhs: BirdGroup, latest: [String: Date]) -> Bool {
             if lhs.id.isEmpty || rhs.id.isEmpty { return !lhs.id.isEmpty && rhs.id.isEmpty }
             switch self {
             case .alphabetical: break
             case .recent:
-                let left = SightingFiles.savedAt(for: lhs.cover) ?? .distantPast
-                let right = SightingFiles.savedAt(for: rhs.cover) ?? .distantPast
+                let left = latest[lhs.id] ?? .distantPast
+                let right = latest[rhs.id] ?? .distantPast
                 if left != right { return left > right }
             case .frequent:
                 if lhs.photos.count != rhs.photos.count { return lhs.photos.count > rhs.photos.count }
@@ -282,6 +282,10 @@ struct HomeView: View {
                 .disabled(pickedPhoto != nil)
                 }
             } else {
+                let count = groups.filter { !$0.id.isEmpty }.count
+                Text(count == 1 ? "1 named bird in your life list" : "\(count) named birds in your life list")
+                    .font(.subheadline)
+                    .foregroundStyle(Palette.sage)
                 HStack {
                     Image(systemName: "magnifyingglass")
                         .accessibilityHidden(true)
@@ -325,8 +329,11 @@ struct HomeView: View {
                             .font(.subheadline)
                             .foregroundStyle(Palette.sage)
                     }
+                    let latest = birdSort == .recent ? Dictionary(uniqueKeysWithValues: results.compactMap { group in
+                        group.photos.compactMap(sightingDate).max().map { (group.id, $0) }
+                    }) : [:]
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 12)], spacing: 16) {
-                        ForEach(results.sorted(by: birdSort.ranksBefore)) { group in
+                        ForEach(results.sorted { birdSort.ranksBefore($0, $1, latest: latest) }) { group in
                             Button {
                                 selectedBirdID = group.id
                             } label: {
@@ -350,7 +357,10 @@ struct HomeView: View {
     }
 
     private func birdGallery(_ group: BirdGroup) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
+        let datedPhotos = group.photos.map { (url: $0, date: sightingDate($0)) }
+            .sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
+        let dates = datedPhotos.compactMap(\.date)
+        return VStack(alignment: .leading, spacing: 16) {
             Button {
                 selectedBirdID = nil
             } label: {
@@ -360,8 +370,17 @@ struct HomeView: View {
             Text(verbatim: group.name)
                 .font(.system(.largeTitle, design: .serif))
                 .accessibilityAddTraits(.isHeader)
+            if !group.id.isEmpty, let first = dates.last, let latest = dates.first {
+                VStack(alignment: .leading, spacing: 4) {
+                    LabeledContent("First seen", value: first.formatted(date: .abbreviated, time: .omitted))
+                    LabeledContent("Latest sighting", value: latest.formatted(date: .abbreviated, time: .omitted))
+                }
+                .font(.subheadline)
+                .foregroundStyle(Palette.sage)
+            }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 12)], spacing: 16) {
-                ForEach(group.photos, id: \.self) { url in
+                ForEach(datedPhotos, id: \.url) { photo in
+                    let url = photo.url
                     Button {
                         openPhoto(url)
                     } label: {
