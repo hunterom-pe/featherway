@@ -1,4 +1,4 @@
-# Featherway V0.0.36
+# Featherway V0.0.37
 
 Featherway is a native SwiftUI birdwatching app for golfers. On an iPhone running iOS 17 or later, Spot a Bird opens the native still camera. Use Photo opens a preview with optional bird name, golf course and hole number. Save Sighting keeps the photo in Featherway’s private collection on the iPhone. Discard Photo returns home.
 
@@ -11,6 +11,8 @@ Featherway is a native SwiftUI birdwatching app for golfers. On an iPhone runnin
 The approved design references are in `references/`. The home mockup drives the layout, and the Great Blue Heron sighting mockup informs the visual style. The app bundles cropped artwork and a heron mark derived from the home mockup. **Start a Round** sits below the primary action. The collection shows three sample species until the first save, then shows saved sightings newest first.
 
 ## QA for this milestone
+
+- Import a wide photo with an off-center bird. Tap Choose Photo Area, position the box and adjust its size, then tap Check Area. Accept a suggestion if shown, save, and reopen the full photo. Also try Choose Photo Area from a saved sighting’s editor.
 
 - In a new or saved sighting, type part of a previously saved bird name. Tap the matching choice and save. Verify both photos appear in the same My Birds group.
 
@@ -88,7 +90,7 @@ The approved design references are in `references/`. The home mockup drives the 
 
 Open this same folder in Codex or Claude Code and use one editor at a time. Start with `git status --short --branch`. Finish a handoff by recording the current branch and commit, build and QA results, and any open issues. Read `AGENTS.md` for shared scope and handoff details.
 
-The GitHub remote is configured as `origin`. The approved V0.0.35 checkpoint is on GitHub. Push each milestone after user approval and before starting the next phase. The existing planning documents in `Docs/` are kept out of Git. Wait for user QA before starting the next milestone.
+The GitHub remote is configured as `origin`. The approved V0.0.36 checkpoint is on GitHub. Push each milestone after user approval and before starting the next phase. The existing planning documents in `Docs/` are kept out of Git. Wait for user QA before starting the next milestone.
 
 ## Bird identification model
 

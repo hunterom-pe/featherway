@@ -278,6 +278,7 @@ struct BirdIdentificationControl: View {
     var autoStart = false
     let loadImage: () async -> UIImage?
     @State private var startedAutomatically = false
+    @State private var choosingRegion = false
 
     @State private var identification = Identification.idle
 
@@ -294,7 +295,7 @@ struct BirdIdentificationControl: View {
                         .font(.footnote)
                 }
                 Button("Suggest Bird Name", systemImage: "sparkles") {
-                    identifyBird(centerCrop: false)
+                    identifyBird()
                 }
             case .checking:
                 ProgressView("Checking photo…")
@@ -303,7 +304,7 @@ struct BirdIdentificationControl: View {
                     .font(.footnote)
                 if !centerCrop {
                     Button("Try Center Crop", systemImage: "crop") {
-                        identifyBird(centerCrop: true)
+                        identifyBird(region: CGRect(x: 0.25, y: 0.25, width: 0.5, height: 0.5))
                     }
                     .accessibilityHint("Checks the center of the photo for a bird.")
                 }
@@ -326,28 +327,42 @@ struct BirdIdentificationControl: View {
                 }
                 .buttonStyle(.bordered)
             }
+            if case .checking = identification {
+                EmptyView()
+            } else {
+                Button("Choose Photo Area", systemImage: "viewfinder") { choosingRegion = true }
+                    .buttonStyle(.borderless)
+            }
+        }
+        .sheet(isPresented: $choosingRegion) {
+            BirdRegionPicker(loadImage: loadImage) { image, region in
+                choosingRegion = false
+                identifyBird(region: region, source: image)
+            }
         }
         .task(id: autoStart) {
             guard autoStart, !startedAutomatically else { return }
             startedAutomatically = true
-            identifyBird(centerCrop: false)
+            identifyBird()
         }
     }
 
-    private func identifyBird(centerCrop: Bool) {
+    private func identifyBird(region: CGRect? = nil, source: UIImage? = nil) {
         identification = .checking
         Task {
             do {
-                guard let image = await loadImage() else { throw CocoaError(.fileReadCorruptFile) }
-                let names = try await Self.suggestBirds(in: image, centerCrop: centerCrop)
-                identification = names.isEmpty ? .noMatch(centerCrop: centerCrop) : .suggested(names)
+                let image: UIImage?
+                if let source { image = source } else { image = await loadImage() }
+                guard let image else { throw CocoaError(.fileReadCorruptFile) }
+                let names = try await Self.suggestBirds(in: image, region: region)
+                identification = names.isEmpty ? .noMatch(centerCrop: region != nil) : .suggested(names)
             } catch {
                 identification = .failed
             }
         }
     }
 
-    nonisolated private static func suggestBirds(in image: UIImage, centerCrop: Bool) async throws -> [String] {
+    nonisolated private static func suggestBirds(in image: UIImage, region: CGRect?) async throws -> [String] {
         // The camera can deliver upright display orientation separately from the pixel data.
         let orientation: CGImagePropertyOrientation = switch image.imageOrientation {
         case .up: .up
@@ -368,7 +383,7 @@ struct BirdIdentificationControl: View {
             throw CocoaError(.fileReadCorruptFile)
         }
         let classifier = try BirdSpecies(modelURL: model, labelsURL: labels)
-        return try classifier.suggestions(for: pixels.oriented(orientation), centerCrop: centerCrop)
+        return try classifier.suggestions(for: pixels.oriented(orientation), region: region)
     }
 }
 
@@ -397,5 +412,85 @@ struct SavedBirdNameChoices: View {
                 }
             }
         }
+    }
+}
+
+private struct BirdRegionPicker: View {
+    @Environment(\.dismiss) private var dismiss
+    let loadImage: () async -> UIImage?
+    let onCheck: (UIImage, CGRect) -> Void
+    @State private var image: UIImage?
+    @State private var loadFailed = false
+    @State private var x = 0.5
+    @State private var y = 0.5
+    @State private var size = 0.5
+
+    private var region: CGRect {
+        let left = min(max(x - size / 2, 0), 1 - size)
+        let top = min(max(y - size / 2, 0), 1 - size)
+        return CGRect(x: left, y: top, width: size, height: size)
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    if let image {
+                        Text("Tap or drag the box over the bird.")
+                        Image(uiImage: image)
+                            .resizable()
+                            .scaledToFit()
+                            .overlay {
+                                GeometryReader { geometry in
+                                    let width = geometry.size.width
+                                    let height = geometry.size.height
+                                    Rectangle()
+                                        .strokeBorder(.white, lineWidth: 3)
+                                        .shadow(color: .black, radius: 2)
+                                        .frame(width: width * region.width, height: height * region.height)
+                                        .position(x: width * region.midX, y: height * region.midY)
+                                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                        .contentShape(Rectangle())
+                                        .gesture(DragGesture(minimumDistance: 0).onChanged { value in
+                                            guard width > 0, height > 0 else { return }
+                                            x = min(max(value.location.x / width, 0), 1)
+                                            y = min(max(value.location.y / height, 0), 1)
+                                        })
+                                }
+                            }
+                            .accessibilityHidden(true)
+                        Slider(value: $size, in: 0.15...0.9) { Text("Box size") }
+                        if UIAccessibility.isVoiceOverRunning {
+                            Slider(value: $x, in: 0...1) { Text("Horizontal position") }
+                            Slider(value: $y, in: 0...1) { Text("Vertical position") }
+                        }
+                    } else if loadFailed {
+                        ContentUnavailableView("Couldn’t open the photo", systemImage: "photo")
+                    } else {
+                        ProgressView("Opening photo…")
+                    }
+                }
+                .padding()
+            }
+            .background(HomeView.Palette.ivory)
+            .navigationTitle("Choose Photo Area")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Check Area") {
+                        if let image { onCheck(image, region) }
+                    }
+                    .disabled(image == nil)
+                }
+            }
+            .task {
+                image = await loadImage()
+                loadFailed = image == nil
+            }
+        }
+        .tint(HomeView.Palette.forest)
     }
 }

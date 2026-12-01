@@ -12,10 +12,15 @@ struct BirdSpecies {
         labels = try JSONDecoder().decode([String?].self, from: Data(contentsOf: labelsURL))
     }
 
-    func suggestions(for image: CIImage, centerCrop: Bool = false) throws -> [String] {
+    func suggestions(for image: CIImage, region: CGRect? = nil) throws -> [String] {
         let extent = image.extent
-        let region = centerCrop ? extent.insetBy(dx: extent.width / 4, dy: extent.height / 4) : extent
-        guard let pixels = CIContext().createCGImage(image, from: region) else {
+        let crop = region.map {
+            CGRect(x: extent.minX + $0.minX * extent.width,
+                   y: extent.minY + (1 - $0.maxY) * extent.height,
+                   width: $0.width * extent.width, height: $0.height * extent.height)
+                .integral.intersection(extent)
+        } ?? extent
+        guard !crop.isEmpty, let pixels = CIContext().createCGImage(image, from: crop) else {
             throw CocoaError(.fileReadCorruptFile)
         }
         let edge = 224
