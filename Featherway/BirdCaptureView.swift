@@ -187,11 +187,28 @@ struct BirdCaptureView: View {
     }
 
     nonisolated private static func suggestBird(in image: UIImage) async throws -> String? {
-        guard let pixels = CIImage(image: image, options: [.applyOrientationProperty: true]) else {
+        // The camera can deliver upright display orientation separately from the pixel data.
+        let orientation: CGImagePropertyOrientation = switch image.imageOrientation {
+        case .up: .up
+        case .upMirrored: .upMirrored
+        case .down: .down
+        case .downMirrored: .downMirrored
+        case .left: .left
+        case .leftMirrored: .leftMirrored
+        case .right: .right
+        case .rightMirrored: .rightMirrored
+        @unknown default: .up
+        }
+
+        let handler: VNImageRequestHandler
+        if let pixels = image.cgImage {
+            handler = VNImageRequestHandler(cgImage: pixels, orientation: orientation)
+        } else if let pixels = image.ciImage {
+            handler = VNImageRequestHandler(ciImage: pixels, orientation: orientation)
+        } else {
             throw CocoaError(.fileReadCorruptFile)
         }
         let request = VNClassifyImageRequest()
-        let handler = VNImageRequestHandler(ciImage: pixels)
         try handler.perform([request])
         let supportedBirds: Set<String> = [
             "dove", "eagle", "heron", "hummingbird", "owl", "pigeon", "sparrow", "woodpecker"
