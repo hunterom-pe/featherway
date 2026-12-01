@@ -15,11 +15,6 @@ struct BirdCaptureView: View {
     @State private var hole: Int?
     @State private var notes = ""
     @State private var birdName = ""
-    @State private var identification = Identification.idle
-
-    private enum Identification {
-        case idle, checking, noMatch(centerCrop: Bool), failed, suggested([String])
-    }
     @State private var saving = false
     @State private var saveFailed = false
 
@@ -77,7 +72,8 @@ struct BirdCaptureView: View {
                                 .textInputAutocapitalization(.words)
                                 .submitLabel(.done)
                                 .disabled(saving)
-                            identificationControl(for: image)
+                            BirdIdentificationControl(birdName: $birdName) { image }
+                                .disabled(saving)
                             TextField("Golf course (optional)", text: $course)
                                 .textFieldStyle(.roundedBorder)
                                 .textInputAutocapitalization(.words)
@@ -142,88 +138,6 @@ struct BirdCaptureView: View {
                 stage = .checking
             }
         }
-    }
-
-    @ViewBuilder
-    private func identificationControl(for image: UIImage) -> some View {
-        switch identification {
-        case .idle, .failed:
-            if case .failed = identification {
-                Text("Couldn’t check this photo. Try again or enter a name.")
-                    .font(.footnote)
-            }
-            Button("Suggest Bird Name", systemImage: "sparkles") {
-                identifyBird(in: image, centerCrop: false)
-            }
-            .disabled(saving)
-        case .checking:
-            ProgressView("Checking photo…")
-        case .noMatch(let centerCrop):
-            Text("No confident bird match. You can enter a name or save it blank.")
-                .font(.footnote)
-            if !centerCrop {
-                Button("Try Center Crop", systemImage: "crop") {
-                    identifyBird(in: image, centerCrop: true)
-                }
-                .accessibilityHint("Checks the center of the photo for a bird.")
-                .disabled(saving)
-            }
-        case .suggested(let names):
-            VStack(alignment: .leading, spacing: 8) {
-                Text(names.count == 1 ? "Possible match" : "Possible matches")
-                    .font(.subheadline.weight(.semibold))
-                ForEach(names, id: \.self) { name in
-                    Button {
-                        birdName = name
-                        identification = .idle
-                    } label: {
-                        Label(name, systemImage: "plus.circle")
-                            .frame(minHeight: 44)
-                    }
-                    .accessibilityHint("Fills in the bird name.")
-                }
-                Button("Skip") { identification = .idle }
-                    .frame(minHeight: 44)
-            }
-            .buttonStyle(.bordered)
-            .disabled(saving)
-        }
-    }
-
-    private func identifyBird(in image: UIImage, centerCrop: Bool) {
-        identification = .checking
-        Task {
-            do {
-                let names = try await Self.suggestBirds(in: image, centerCrop: centerCrop)
-                identification = names.isEmpty ? .noMatch(centerCrop: centerCrop) : .suggested(names)
-            } catch {
-                identification = .failed
-            }
-        }
-    }
-
-    nonisolated private static func suggestBirds(in image: UIImage, centerCrop: Bool) async throws -> [String] {
-        // The camera can deliver upright display orientation separately from the pixel data.
-        let orientation: CGImagePropertyOrientation = switch image.imageOrientation {
-        case .up: .up
-        case .upMirrored: .upMirrored
-        case .down: .down
-        case .downMirrored: .downMirrored
-        case .left: .left
-        case .leftMirrored: .leftMirrored
-        case .right: .right
-        case .rightMirrored: .rightMirrored
-        @unknown default: .up
-        }
-
-        let pixels = image.cgImage.map { CIImage(cgImage: $0) } ?? image.ciImage
-        guard let pixels,
-              let model = Bundle.main.url(forResource: "FeatherwayBirdSpecies", withExtension: "mlmodelc"),
-              let labels = Bundle.main.url(forResource: "BirdSpeciesLabels", withExtension: "json") else {
-            throw CocoaError(.fileReadCorruptFile)
-        }
-        let classifier = try BirdSpecies(modelURL: model, labelsURL: labels)
-        return try classifier.suggestions(for: pixels.oriented(orientation), centerCrop: centerCrop)
     }
 
     private var holePicker: some View {
@@ -352,5 +266,95 @@ struct RecentCourseChoices: View {
                 .scrollIndicators(.hidden)
             }
         }
+    }
+}
+
+struct BirdIdentificationControl: View {
+    @Binding var birdName: String
+    let loadImage: () async -> UIImage?
+
+    @State private var identification = Identification.idle
+
+    private enum Identification {
+        case idle, checking, noMatch(centerCrop: Bool), failed, suggested([String])
+    }
+
+    var body: some View {
+        switch identification {
+        case .idle, .failed:
+            if case .failed = identification {
+                Text("Couldn’t check this photo. Try again or enter a name.")
+                    .font(.footnote)
+            }
+            Button("Suggest Bird Name", systemImage: "sparkles") {
+                identifyBird(centerCrop: false)
+            }
+        case .checking:
+            ProgressView("Checking photo…")
+        case .noMatch(let centerCrop):
+            Text("No confident bird match. You can enter a name or save it blank.")
+                .font(.footnote)
+            if !centerCrop {
+                Button("Try Center Crop", systemImage: "crop") {
+                    identifyBird(centerCrop: true)
+                }
+                .accessibilityHint("Checks the center of the photo for a bird.")
+                }
+        case .suggested(let names):
+            VStack(alignment: .leading, spacing: 8) {
+                Text(names.count == 1 ? "Possible match" : "Possible matches")
+                    .font(.subheadline.weight(.semibold))
+                ForEach(names, id: \.self) { name in
+                    Button {
+                        birdName = name
+                        identification = .idle
+                    } label: {
+                        Label(name, systemImage: "plus.circle")
+                            .frame(minHeight: 44)
+                    }
+                    .accessibilityHint("Fills in the bird name.")
+                }
+                Button("Skip") { identification = .idle }
+                    .frame(minHeight: 44)
+            }
+            .buttonStyle(.bordered)
+        }
+    }
+
+    private func identifyBird(centerCrop: Bool) {
+        identification = .checking
+        Task {
+            do {
+                guard let image = await loadImage() else { throw CocoaError(.fileReadCorruptFile) }
+                let names = try await Self.suggestBirds(in: image, centerCrop: centerCrop)
+                identification = names.isEmpty ? .noMatch(centerCrop: centerCrop) : .suggested(names)
+            } catch {
+                identification = .failed
+            }
+        }
+    }
+
+    nonisolated private static func suggestBirds(in image: UIImage, centerCrop: Bool) async throws -> [String] {
+        // The camera can deliver upright display orientation separately from the pixel data.
+        let orientation: CGImagePropertyOrientation = switch image.imageOrientation {
+        case .up: .up
+        case .upMirrored: .upMirrored
+        case .down: .down
+        case .downMirrored: .downMirrored
+        case .left: .left
+        case .leftMirrored: .leftMirrored
+        case .right: .right
+        case .rightMirrored: .rightMirrored
+        @unknown default: .up
+        }
+
+        let pixels = image.cgImage.map { CIImage(cgImage: $0) } ?? image.ciImage
+        guard let pixels,
+              let model = Bundle.main.url(forResource: "FeatherwayBirdSpecies", withExtension: "mlmodelc"),
+              let labels = Bundle.main.url(forResource: "BirdSpeciesLabels", withExtension: "json") else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        let classifier = try BirdSpecies(modelURL: model, labelsURL: labels)
+        return try classifier.suggestions(for: pixels.oriented(orientation), centerCrop: centerCrop)
     }
 }

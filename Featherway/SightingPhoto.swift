@@ -335,7 +335,12 @@ struct SightingDetailView: View {
         .sheet(isPresented: $editing) {
             NavigationStack {
                 Form {
-                    Section("Bird name") { TextField("Optional", text: $name) }
+                    Section("Bird name") {
+                        TextField("Optional", text: $name)
+                        BirdIdentificationControl(birdName: $name) {
+                            await SightingPhoto.load(url, maximumSize: 2400)
+                        }
+                    }
                     Section("Golf course") { TextField("Optional", text: $course) }
                     Picker("Hole", selection: $hole) {
                         Text("None").tag(nil as Int?)
