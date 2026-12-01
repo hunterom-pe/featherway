@@ -3,6 +3,10 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct HomeView: View {
+    @State private var justSavedPhoto: URL?
+    @State private var showingFeedback = false
+    @State private var feedback = ""
+
     @State private var backupDocument: FeatherwayBackupDocument?
     @State private var exportingBackup = false
     @State private var importingBackup = false
@@ -108,7 +112,12 @@ struct HomeView: View {
         .id(selectedTab == .myBirds ? selectedBirdID : nil)
         .scrollIndicators(.hidden)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            tabBar
+            VStack(spacing: 0) {
+                if let url = justSavedPhoto {
+                    saveConfirmation(url)
+                }
+                tabBar
+            }
         }
         .background(Palette.ivory.ignoresSafeArea())
         .foregroundStyle(Palette.forest)
@@ -144,8 +153,12 @@ struct HomeView: View {
             BirdCaptureView(round: round, recentCourses: recentCourses, savedBirdNames: savedBirdNames, initialPhoto: source.image, captureDate: source.captureDate) { url in
                 detailsByURL[url] = SightingFiles.details(for: url)
                 sightings.insert(url, at: 0)
+                justSavedPhoto = url
                 if loadFailed { loadSightings() }
             }
+        }
+        .sheet(isPresented: $showingFeedback) {
+            feedbackSheet
         }
         .sheet(item: $selectedPhoto) { photo in
             SightingDetailView(url: photo.id, initial: photo.details, savedBirdNames: savedBirdNames) { updated in
@@ -196,12 +209,7 @@ struct HomeView: View {
         VStack(spacing: 8) {
             actionButton("Spot a Bird", symbol: "camera", prominent: true) { captureSource = .camera }
                 .disabled(pickedPhoto != nil)
-            PhotosPicker(selection: $pickedPhoto, matching: .images, preferredItemEncoding: .compatible) {
-                Label(pickedPhoto == nil ? "Choose from Photos" : "Opening photo…", systemImage: "photo")
-                    .font(.subheadline.weight(.medium))
-                    .frame(maxWidth: .infinity, minHeight: 44)
-            }
-            .disabled(pickedPhoto != nil)
+            libraryPicker
             actionButton(round?.course ?? "Start a Round",
                          symbol: "flag", prominent: false) {
                 draftCourse = round?.course ?? ""
@@ -220,6 +228,97 @@ struct HomeView: View {
 
         collection
             .padding(.top, 3)
+
+        Button {
+            feedback = ""
+            showingFeedback = true
+        } label: {
+            Label("Beta Feedback", systemImage: "bubble.left")
+                .frame(minHeight: 44)
+        }
+    }
+
+    private var libraryPicker: some View {
+        PhotosPicker(selection: $pickedPhoto, matching: .images, preferredItemEncoding: .compatible) {
+            Label(pickedPhoto == nil ? "Choose from Photos" : "Opening photo…", systemImage: "photo")
+                .font(.subheadline.weight(.medium))
+                .frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .disabled(pickedPhoto != nil)
+    }
+
+    private var firstSightingActions: some View {
+        VStack(spacing: 4) {
+            Button("Spot a Bird", systemImage: "camera") { captureSource = .camera }
+                .buttonStyle(.borderedProminent)
+                .disabled(pickedPhoto != nil)
+            libraryPicker
+                .buttonStyle(.borderless)
+        }
+    }
+
+    private func saveConfirmation(_ url: URL) -> some View {
+        HStack {
+            Label("Sighting saved", systemImage: "checkmark.circle.fill")
+                .font(.subheadline.weight(.semibold))
+                .accessibilityAddTraits(.updatesFrequently)
+            Spacer()
+            Button("View") {
+                justSavedPhoto = nil
+                openPhoto(url)
+            }
+            .frame(minHeight: 44)
+            .accessibilityLabel("View saved sighting")
+            Button {
+                justSavedPhoto = nil
+            } label: {
+                Image(systemName: "xmark")
+                    .frame(width: 44, height: 44)
+            }
+            .accessibilityLabel("Dismiss save confirmation")
+        }
+        .padding(.leading, 15)
+        .foregroundStyle(Palette.forest)
+        .background(Palette.stone)
+        .task(id: url) {
+            do {
+                try await Task.sleep(for: .seconds(10))
+                if justSavedPhoto == url { justSavedPhoto = nil }
+            } catch {}
+        }
+    }
+
+    private var feedbackSheet: some View {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "Unknown"
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "Unknown"
+        let versionLine = "Featherway \(version) (build \(build))"
+        let message = feedback.trimmingCharacters(in: .whitespacesAndNewlines)
+        return NavigationStack {
+            Form {
+                Section("What happened?") {
+                    TextField("Tell us what you tried and what happened", text: $feedback, axis: .vertical)
+                        .lineLimit(4...8)
+                }
+                Section {
+                    Text(verbatim: versionLine)
+                        .foregroundStyle(Palette.sage)
+                    ShareLink(item: "\(versionLine)\n\n\(message)") {
+                        Label("Share Feedback", systemImage: "square.and.arrow.up")
+                    }
+                    .disabled(message.isEmpty)
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(Palette.ivory)
+            .navigationTitle("Beta Feedback")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Done") { showingFeedback = false }
+                }
+            }
+        }
+        .tint(Palette.forest)
     }
 
     private var roundEditor: some View {
@@ -278,8 +377,7 @@ struct HomeView: View {
                 } description: {
                     Text("Save a bird photo to start your collection.")
                 } actions: {
-                    Button("Spot a Bird") { captureSource = .camera }
-                .disabled(pickedPhoto != nil)
+                    firstSightingActions
                 }
             } else {
                 let count = groups.filter { !$0.id.isEmpty }.count
@@ -420,8 +518,13 @@ struct HomeView: View {
             if loadFailed {
                 Button("Couldn’t load sightings. Try again") { loadSightings() }
             } else if sightings.isEmpty {
-                ContentUnavailableView("No sightings yet", systemImage: "clock",
-                    description: Text("Saved sightings will appear here in date order."))
+                ContentUnavailableView {
+                    Label("No sightings yet", systemImage: "clock")
+                } description: {
+                    Text("Saved sightings will appear here in date order.")
+                } actions: {
+                    firstSightingActions
+                }
             } else {
                 let courses = Dictionary(uniqueKeysWithValues: savedCourses.map { ($0.courseKey, $0.course) })
                 let selected = historyCourse.flatMap { courses[$0] == nil ? nil : $0 }
@@ -825,7 +928,7 @@ struct HomeView: View {
                 .font(.system(.title, design: .serif).weight(.medium))
                 .accessibilityAddTraits(.isHeader)
 
-            Text("A LIFETIME OF DISCOVERIES")
+            Text(sightings.isEmpty && !loadFailed ? "EXAMPLE BIRDS" : "A LIFETIME OF DISCOVERIES")
                 .font(.caption2.weight(.semibold))
                 .tracking(2)
                 .foregroundStyle(Palette.sage)
