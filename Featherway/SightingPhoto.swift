@@ -141,8 +141,13 @@ struct SightingDetailView: View {
     let onOpenDayHistory: (Date) -> Void
     let onOpenBirdGallery: () -> Void
     @State private var details: SightingDetails
-    @State private var editing = false
-    @State private var identifyOnOpen = false
+    private enum EditorMode: Identifiable {
+        case edit, identify
+
+        var id: Self { self }
+    }
+
+    @State private var editorMode: EditorMode?
     @State private var notes = ""
     @State private var name = ""
     @State private var course = ""
@@ -333,12 +338,12 @@ struct SightingDetailView: View {
         } message: {
             Text("Try sharing this sighting again.")
         }
-        .sheet(isPresented: $editing) {
+        .sheet(item: $editorMode) { mode in
             NavigationStack {
                 Form {
                     Section("Bird name") {
                         TextField("Optional", text: $name)
-                        BirdIdentificationControl(birdName: $name, autoStart: identifyOnOpen) {
+                        BirdIdentificationControl(birdName: $name, autoStart: mode == .identify) {
                             await SightingPhoto.load(url, maximumSize: 2400)
                         }
                     }
@@ -362,7 +367,7 @@ struct SightingDetailView: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") { editing = false }
+                        Button("Cancel") { editorMode = nil }
                     }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Save") { save() }
@@ -421,8 +426,7 @@ struct SightingDetailView: View {
         course = details.location?.course ?? ""
         hole = details.location?.hole
         notes = details.notes ?? ""
-        identifyOnOpen = identify
-        editing = true
+        editorMode = identify ? .identify : .edit
     }
 
     private func save() {
@@ -431,7 +435,7 @@ struct SightingDetailView: View {
             try SightingFiles.update(updated, for: url)
             details = updated
             onUpdate(updated)
-            editing = false
+            editorMode = nil
         } catch {
             saveFailed = true
         }

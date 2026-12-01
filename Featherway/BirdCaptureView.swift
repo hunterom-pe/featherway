@@ -282,7 +282,7 @@ struct BirdIdentificationControl: View {
     }
 
     var body: some View {
-        Group {
+        VStack(alignment: .leading, spacing: 8) {
             switch identification {
             case .idle, .failed:
                 if case .failed = identification {
@@ -302,7 +302,7 @@ struct BirdIdentificationControl: View {
                         identifyBird(centerCrop: true)
                     }
                     .accessibilityHint("Checks the center of the photo for a bird.")
-                    }
+                }
             case .suggested(let names):
                 VStack(alignment: .leading, spacing: 8) {
                     Text(names.count == 1 ? "Possible match" : "Possible matches")
@@ -323,7 +323,7 @@ struct BirdIdentificationControl: View {
                 .buttonStyle(.bordered)
             }
         }
-        .task {
+        .task(id: autoStart) {
             guard autoStart, !startedAutomatically else { return }
             startedAutomatically = true
             identifyBird(centerCrop: false)
