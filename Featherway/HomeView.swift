@@ -19,7 +19,9 @@ struct HomeView: View {
     @AppStorage("favoriteCourseKeys") private var storedFavoriteCourseKeys = ""
     @StateObject private var courseLookup = CourseLookup()
     @State private var showingRound = false
-    @State private var showingJournal = false
+    @State private var showingSettings = false
+    @State private var settingsAction: SettingsAction?
+    @State private var showingScorecard = false
     @State private var roundNotes = ""
     @State private var roundScore = ""
     @State private var draftRoundLength = RoundLength.eighteen
@@ -30,13 +32,13 @@ struct HomeView: View {
     @State private var roundRecap: FeatherwayShareCard?
     @State private var preparingRoundRecap = false
     @State private var roundRecapFailed = false
-    @State private var journalPhoto: URL?
     @State private var round = ActiveRound.load()
     @State private var draftCourse = ""
 
     @State private var selectedTab = Tab.home
 
-    private enum Tab { case home, myBirds, history }
+    private enum Tab { case home, myBirds, history, journal }
+    private enum SettingsAction { case export, restore, feedback }
     @State private var captureSource: CaptureSource?
     @State private var pickedPhoto: PhotosPickerItem?
     @State private var photoImportFailed = false
@@ -103,30 +105,40 @@ struct HomeView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 16) {
-                wordmark
-                    .padding(.vertical, 7)
+        Group {
+            if selectedTab == .journal {
+                roundJournal
+            } else {
+                ScrollView {
+                    VStack(spacing: 16) {
+                        if selectedTab == .home {
+                            homeHeader
+                        } else {
+                            wordmark.padding(.vertical, 7)
+                        }
 
-                switch selectedTab {
-                case .home: homeContent
-                case .myBirds:
-                    let groups = BirdGroup.groups(for: sightings, details: detailsByURL)
-                    if let group = groups.first(where: { $0.id == selectedBirdID }) {
-                        birdGallery(group)
-                    } else {
-                        myBirds(groups)
+                        switch selectedTab {
+                        case .home: homeContent
+                        case .myBirds:
+                            let groups = BirdGroup.groups(for: sightings, details: detailsByURL)
+                            if let group = groups.first(where: { $0.id == selectedBirdID }) {
+                                birdGallery(group)
+                            } else {
+                                myBirds(groups)
+                            }
+                        case .history: history
+                        case .journal: EmptyView()
+                        }
                     }
-                case .history: history
+                    .padding(.horizontal, 15)
+                    .padding(.top, 6)
+                    .padding(.bottom, 12)
                 }
+                .id(selectedTab)
+                .id(selectedTab == .myBirds ? selectedBirdID : nil)
+                .scrollIndicators(.hidden)
             }
-            .padding(.horizontal, 15)
-            .padding(.top, 6)
-            .padding(.bottom, 12)
         }
-        .id(selectedTab)
-        .id(selectedTab == .myBirds ? selectedBirdID : nil)
-        .scrollIndicators(.hidden)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 0) {
                 if let url = justSavedPhoto {
@@ -221,13 +233,21 @@ struct HomeView: View {
                 selectedPhoto = nil
             }
         }
-        .sheet(isPresented: $showingJournal, onDismiss: {
-            if let url = journalPhoto {
-                journalPhoto = nil
-                openPhoto(url)
+        .sheet(isPresented: $showingSettings, onDismiss: performSettingsAction) {
+            settings
+        }
+        .sheet(isPresented: $showingScorecard) {
+            if let round {
+                NavigationStack {
+                    scorecardEditor(for: round)
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("Cancel") { showingScorecard = false }
+                            }
+                        }
+                }
+                .tint(Palette.forest)
             }
-        }) {
-            roundJournal
         }
         .sheet(isPresented: $showingRound, onDismiss: { courseLookup.reset() }) {
             roundEditor
@@ -238,52 +258,153 @@ struct HomeView: View {
     private var homeContent: some View {
         hero
 
-        VStack(spacing: 8) {
-            actionButton("Spot a Bird", symbol: "camera", prominent: true) { captureSource = .camera }
-                .disabled(pickedPhoto != nil)
+        VStack(spacing: 2) {
+            Button {
+                captureSource = .camera
+            } label: {
+                Label("Spot a Bird", systemImage: "camera")
+                    .font(.system(.title2, design: .serif).weight(.semibold))
+                    .foregroundStyle(Palette.ivory)
+                    .padding(.vertical, 11)
+                    .frame(maxWidth: .infinity, minHeight: 54)
+                    .background(Palette.copper, in: .rect(cornerRadius: 17))
+                    .contentShape(.rect(cornerRadius: 17))
+            }
+            .buttonStyle(.plain)
+            .disabled(pickedPhoto != nil)
             libraryPicker
-            actionButton(round?.course ?? "Start a Round",
-                         symbol: "flag", prominent: false) {
-                draftCourse = round?.course ?? ""
-                roundNotes = ""
-                roundScore = ""
-                draftRoundLength = round?.scorecard.length ?? .eighteen
-                draftBackNine = round?.scorecard.isBackNine ?? false
-                showingRound = true
+        }
+
+        roundCard
+        collection
+    }
+
+    private var homeHeader: some View {
+        HStack(spacing: 8) {
+            wordmark
+            Spacer(minLength: 0)
+            Button {
+                showingSettings = true
+            } label: {
+                Image(systemName: "gearshape")
+                    .font(.title3)
+                    .foregroundStyle(Palette.forest)
+                    .frame(width: 44, height: 44)
+                    .background(Palette.stone.opacity(0.45), in: .circle)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Settings")
+        }
+        .padding(.vertical, 7)
+    }
+
+    private var roundCard: some View {
+        VStack(spacing: 0) {
+            Button(action: openRoundEditor) {
+                HStack(spacing: 12) {
+                    Image(systemName: "flag")
+                        .font(.headline)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 3) {
+                        if let round {
+                            Text("Round in progress")
+                                .font(.caption)
+                                .foregroundStyle(Palette.sage)
+                            Text(verbatim: round.course)
+                        } else {
+                            Text("Start a Round")
+                        }
+                    }
+                    .font(.system(.title3, design: .serif).weight(.semibold))
+                    Spacer(minLength: 6)
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .accessibilityHidden(true)
+                }
+                .frame(minHeight: 52)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(round == nil ? "Opens round setup" : "Opens round controls")
+
+            if round != nil {
+                Divider()
+                Button {
+                    showingScorecard = true
+                } label: {
+                    Label("Open Scorecard", systemImage: "list.bullet.rectangle")
+                        .font(.subheadline.weight(.medium))
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
             }
         }
-
-        Button {
-            showingJournal = true
-        } label: {
-            Label("Round Journal", systemImage: "book.closed")
-                .frame(minHeight: 44)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 4)
+        .background(Palette.stone.opacity(0.26), in: .rect(cornerRadius: 15))
+        .overlay {
+            RoundedRectangle(cornerRadius: 15)
+                .strokeBorder(Palette.sage.opacity(0.30))
+                .allowsHitTesting(false)
         }
+    }
 
-        Menu {
-            Button("Export Backup", systemImage: "square.and.arrow.up") { exportBackup() }
-                .disabled((sightings.isEmpty && completedRounds.isEmpty) || loadFailed || journalLoadFailed)
-            Button("Restore Backup", systemImage: "square.and.arrow.down") { importingBackup = true }
-        } label: {
-            Label(backupBusy ? "Working…" : "Collection Backup", systemImage: "externaldrive")
-                .frame(minHeight: 44)
+    private func openRoundEditor() {
+        draftCourse = round?.course ?? ""
+        roundNotes = ""
+        roundScore = ""
+        draftRoundLength = round?.scorecard.length ?? .eighteen
+        draftBackNine = round?.scorecard.isBackNine ?? false
+        showingRound = true
+    }
+
+    private var settings: some View {
+        NavigationStack {
+            Form {
+                Section("Collection Backup") {
+                    Button("Export Backup", systemImage: "square.and.arrow.up") { closeSettings(for: .export) }
+                        .disabled((sightings.isEmpty && completedRounds.isEmpty) || loadFailed || journalLoadFailed)
+                    Button("Restore Backup", systemImage: "square.and.arrow.down") { closeSettings(for: .restore) }
+                }
+                Section {
+                    Button("Beta Feedback", systemImage: "bubble.left") { closeSettings(for: .feedback) }
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(Palette.ivory)
+            .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Done") { showingSettings = false }
+                }
+            }
         }
+        .tint(Palette.forest)
+    }
 
-        collection
-            .padding(.top, 3)
+    private func closeSettings(for action: SettingsAction) {
+        settingsAction = action
+        showingSettings = false
+    }
 
-        Button {
+    private func performSettingsAction() {
+        let action = settingsAction
+        settingsAction = nil
+        switch action {
+        case .export: exportBackup()
+        case .restore: importingBackup = true
+        case .feedback:
             feedback = ""
             showingFeedback = true
-        } label: {
-            Label("Beta Feedback", systemImage: "bubble.left")
-                .frame(minHeight: 44)
+        case nil: break
         }
     }
 
     private var libraryPicker: some View {
         PhotosPicker(selection: $pickedPhoto, matching: .images, preferredItemEncoding: .compatible) {
-            Label(pickedPhoto == nil ? "Choose from Photos" : "Opening photo…", systemImage: "photo")
+            Label(pickedPhoto == nil ? "Import photo" : "Opening photo…", systemImage: "photo")
                 .font(.subheadline.weight(.medium))
                 .frame(maxWidth: .infinity, minHeight: 44)
         }
@@ -409,12 +530,7 @@ struct HomeView: View {
                 }
                 if let round {
                     NavigationLink {
-                        RoundScorecardEditor(scorecard: round.scorecard) { scorecard in
-                            guard var current = self.round, current.id == round.id else { return }
-                            current.scorecard = scorecard
-                            ActiveRound.store(current)
-                            self.round = current
-                        }
+                        scorecardEditor(for: round)
                     } label: {
                         LabeledContent("Scorecard", value: "\(round.scorecard.scores.count) of \(round.scorecard.length.rawValue) holes")
                     }
@@ -446,6 +562,15 @@ struct HomeView: View {
             }
         }
         .tint(Palette.forest)
+    }
+
+    private func scorecardEditor(for active: ActiveRound) -> some View {
+        RoundScorecardEditor(scorecard: active.scorecard) { scorecard in
+            guard var current = round, current.id == active.id else { return }
+            current.scorecard = scorecard
+            ActiveRound.store(current)
+            round = current
+        }
     }
 
     private func setRound(_ updated: ActiveRound?) {
@@ -541,12 +666,9 @@ struct HomeView: View {
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(Palette.ivory)
             .navigationTitle("Round Journal")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Done") { showingJournal = false }
-                }
-            }
         }
         .tint(Palette.forest)
     }
@@ -663,8 +785,7 @@ struct HomeView: View {
     private func journalSightings(_ photos: [URL]) -> some View {
         ForEach(photos, id: \.self) { photo in
             Button {
-                journalPhoto = photo
-                showingJournal = false
+                openPhoto(photo)
             } label: {
                 HStack {
                     thumbnail(photo).frame(width: 60)
@@ -1231,52 +1352,24 @@ struct HomeView: View {
         .clipShape(.rect(cornerRadius: 17))
     }
 
-    private func actionButton(_ title: String, symbol: String, prominent: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 15) {
-                Image(systemName: symbol)
-                    .font(.system(prominent ? .title2 : .body))
-                    .accessibilityHidden(true)
-
-                if prominent {
-                    Rectangle()
-                        .fill(Palette.ivory.opacity(0.8))
-                        .frame(width: 1, height: 25)
-                        .accessibilityHidden(true)
-                }
-
-                Text(title)
-                    .font(.system(prominent ? .title2 : .body, design: .serif).weight(.medium))
-            }
-            .foregroundStyle(prominent ? Palette.ivory : Palette.forest)
-            .padding(.vertical, prominent ? 11 : 8)
-            .frame(maxWidth: .infinity, minHeight: prominent ? 54 : 44)
-            .background(
-                prominent ? Palette.copper : Palette.stone.opacity(0.48),
-                in: .rect(cornerRadius: prominent ? 17 : 12)
-            )
-            .overlay {
-                if !prominent {
-                    RoundedRectangle(cornerRadius: 12)
-                        .strokeBorder(Palette.sage.opacity(0.36))
-                }
-            }
-        }
-        .buttonStyle(.plain)
-    }
-
     private var collection: some View {
         VStack(alignment: .leading, spacing: 11) {
-            ViewThatFits(in: .horizontal) {
-                HStack {
-                    collectionTitle.fixedSize()
-                    Spacer(minLength: 8)
-                    if !loadFailed { collectionCount.fixedSize() }
-                }
-
-                VStack(alignment: .leading, spacing: 8) {
-                    collectionTitle
-                    if !loadFailed { collectionCount }
+            HStack {
+                Text(sightings.isEmpty && !loadFailed ? "Example Birds" : "Recent Sightings")
+                    .font(.system(.title2, design: .serif).weight(.medium))
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 8)
+                if sightings.count > 3 && !loadFailed {
+                    Button("View all") {
+                        historySearch = ""
+                        historyDay = nil
+                        historyHole = nil
+                        historyCourse = nil
+                        selectedTab = .history
+                    }
+                    .font(.subheadline.weight(.medium))
+                    .frame(minHeight: 44)
+                    .accessibilityLabel("View all sightings in History")
                 }
             }
 
@@ -1290,13 +1383,13 @@ struct HomeView: View {
                 }
             } else {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
-                    ForEach(Array(sightings.enumerated()), id: \.element) { index, url in
+                    ForEach(sightings.prefix(3), id: \.self) { url in
                         Button {
                             openPhoto(url)
                         } label: {
                             thumbnail(url)
                         }
-                        .accessibilityLabel("View sighting \(sightings.count - index)")
+                        .accessibilityLabel(details(for: url).name ?? "View unnamed sighting")
                     }
                 }
             }
@@ -1391,37 +1484,6 @@ struct HomeView: View {
         }
     }
 
-    private var collectionTitle: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Your collection")
-                .font(.system(.title, design: .serif).weight(.medium))
-                .accessibilityAddTraits(.isHeader)
-
-            Text(sightings.isEmpty && !loadFailed ? "EXAMPLE BIRDS" : "A LIFETIME OF DISCOVERIES")
-                .font(.caption2.weight(.semibold))
-                .tracking(2)
-                .foregroundStyle(Palette.sage)
-        }
-    }
-
-    private var collectionCount: some View {
-        VStack(spacing: 2) {
-            Text(sightings.isEmpty ? "3" : String(sightings.count))
-                .font(.system(.title, design: .serif).weight(.medium))
-                .monospacedDigit()
-
-            Text(sightings.isEmpty ? "SAMPLE SPECIES" : "SIGHTINGS")
-                .font(.caption2.weight(.semibold))
-                .tracking(1)
-                .foregroundStyle(Palette.sage)
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 5)
-        .background(Palette.stone, in: .rect(cornerRadius: 14))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(sightings.isEmpty ? "3 sample species" : "\(sightings.count) saved sightings")
-    }
-
     private func birdTile(_ artwork: ImageResource, name: String) -> some View {
         Color.clear
             .aspectRatio(1.1, contentMode: .fit)
@@ -1443,7 +1505,8 @@ struct HomeView: View {
         HStack(spacing: 0) {
             tabItem("Home", icon: "house", selected: selectedTab == .home) { selectedTab = .home }
             tabItem("My Birds", icon: "bird", selected: selectedTab == .myBirds) { selectedBirdID = nil; selectedTab = .myBirds }
-            tabItem("History", icon: "flag", selected: selectedTab == .history) { selectedTab = .history }
+            tabItem("History", icon: "clock", selected: selectedTab == .history) { selectedTab = .history }
+            tabItem("Journal", icon: "book.closed", selected: selectedTab == .journal) { selectedTab = .journal }
         }
         .padding(.horizontal, 10)
         .padding(.top, 5)
