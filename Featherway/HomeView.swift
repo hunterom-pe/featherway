@@ -19,6 +19,7 @@ struct HomeView: View {
     @State private var showingJournal = false
     @State private var roundNotes = ""
     @State private var roundScore = ""
+    @State private var draftRoundLength = RoundLength.eighteen
     @State private var roundSaveFailed = false
     @State private var journalLoadFailed = false
     @State private var completedRounds: [CompletedRound] = []
@@ -242,6 +243,7 @@ struct HomeView: View {
                 draftCourse = round?.course ?? ""
                 roundNotes = ""
                 roundScore = ""
+                draftRoundLength = round?.scorecard.length ?? .eighteen
                 showingRound = true
             }
         }
@@ -369,6 +371,12 @@ struct HomeView: View {
                 } footer: {
                     Text("Use this course for new sightings. Choose a hole when you take a photo.")
                 }
+                if round == nil {
+                    Picker("Round length", selection: $draftRoundLength) {
+                        Text("9 holes").tag(RoundLength.nine)
+                        Text("18 holes").tag(RoundLength.eighteen)
+                    }
+                }
                 if round == nil && !favoriteCourses.isEmpty {
                     Section("Favorite courses") {
                         ForEach(favoriteCourses, id: \.courseKey) { course in
@@ -388,6 +396,16 @@ struct HomeView: View {
                     }
                 }
                 if let round {
+                    NavigationLink {
+                        RoundScorecardEditor(scorecard: round.scorecard) { scorecard in
+                            guard var current = self.round, current.id == round.id else { return }
+                            current.scorecard = scorecard
+                            ActiveRound.store(current)
+                            self.round = current
+                        }
+                    } label: {
+                        LabeledContent("Scorecard", value: "\(round.scorecard.scores.count) of \(round.scorecard.length.rawValue) holes")
+                    }
                     NavigationLink("End Round") {
                         finishRound(round)
                     }
@@ -406,7 +424,8 @@ struct HomeView: View {
                         if let updated = ActiveRound(course: draftCourse) {
                             let rememberedHole = updated.courseKey == round?.courseKey ? round?.lastSavedHole : nil
                             setRound(ActiveRound(course: updated.course, lastSavedHole: rememberedHole,
-                                                 id: round?.id ?? updated.id, startedAt: round?.startedAt ?? updated.startedAt))
+                                                 id: round?.id ?? updated.id, startedAt: round?.startedAt ?? updated.startedAt,
+                                                 scorecard: round?.scorecard ?? RoundScorecard(length: draftRoundLength)))
                         }
                     }
                     .disabled(ActiveRound(course: draftCourse) == nil)
@@ -425,8 +444,12 @@ struct HomeView: View {
     private func finishRound(_ active: ActiveRound) -> some View {
         Form {
             Section(active.course) {
-                TextField("Total score (optional)", text: $roundScore)
-                    .keyboardType(.numberPad)
+                if let total = active.scorecard.total {
+                    LabeledContent("Scorecard total", value: total.formatted())
+                } else {
+                    TextField("Total score (optional)", text: $roundScore)
+                        .keyboardType(.numberPad)
+                }
                 TextField("Round notes (optional)", text: $roundNotes, axis: .vertical)
                     .lineLimit(3...6)
             }
@@ -440,7 +463,7 @@ struct HomeView: View {
                     roundSaveFailed = true
                 }
             }
-            .disabled(!roundScore.isEmpty && (Int(roundScore) ?? 0) < 1)
+            .disabled(active.scorecard.total == nil && !roundScore.isEmpty && (Int(roundScore) ?? 0) < 1)
         }
         .navigationTitle("Finish Round")
         .alert("Couldn’t save this round", isPresented: $roundSaveFailed) {
@@ -590,8 +613,13 @@ struct HomeView: View {
                 LabeledContent("Rounds", value: rounds.count.formatted())
                 LabeledContent("Sightings", value: photos.count.formatted())
                 LabeledContent("Named birds", value: namedCount.formatted())
-                if let bestScore = rounds.compactMap(\.totalScore).min() {
-                    LabeledContent("Best recorded score", value: bestScore.formatted())
+                ForEach(RoundLength.allCases, id: \.self) { length in
+                    if let best = rounds.filter({ $0.scorecard?.length == length }).compactMap(\.totalScore).min() {
+                        LabeledContent("Best score (\(length.rawValue) holes)", value: best.formatted())
+                    }
+                }
+                if let best = rounds.filter({ $0.scorecard == nil }).compactMap(\.totalScore).min() {
+                    LabeledContent("Best score (length unknown)", value: best.formatted())
                 }
             }
             if !rounds.isEmpty {
@@ -653,6 +681,15 @@ struct HomeView: View {
                 }
                 if let notes = entry.notes {
                     Text(verbatim: notes)
+                }
+            }
+            if let scorecard = entry.scorecard, !scorecard.scores.isEmpty {
+                Section("Scorecard (\(scorecard.length.rawValue) holes)") {
+                    ForEach(scorecard.scores.keys.sorted(), id: \.self) { hole in
+                        if let strokes = scorecard.scores[hole] {
+                            LabeledContent("Hole \(hole)", value: strokes.formatted())
+                        }
+                    }
                 }
             }
             Section {
@@ -1439,6 +1476,56 @@ struct HomeView: View {
         static let sage = Color(red: 83 / 255, green: 104 / 255, blue: 88 / 255)
     }
 
+}
+
+private struct RoundScorecardEditor: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var entries: [Int: String]
+    private let length: RoundLength
+    private let onSave: (RoundScorecard) -> Void
+
+    init(scorecard: RoundScorecard, onSave: @escaping (RoundScorecard) -> Void) {
+        length = scorecard.length
+        _entries = State(initialValue: scorecard.scores.mapValues { String($0) })
+        self.onSave = onSave
+    }
+
+    var body: some View {
+        let scores = entries.compactMapValues { Int($0) }
+        let scorecard = RoundScorecard(length: length, scores: scores)
+        let hasInvalidScore = scorecard.scores.count != entries.values.filter { !$0.isEmpty }.count
+        Form {
+            Section {
+                ForEach(1...length.rawValue, id: \.self) { hole in
+                    LabeledContent("Hole \(hole)") {
+                        TextField("Strokes", text: Binding(
+                            get: { entries[hole] ?? "" },
+                            set: { entries[hole] = $0 }
+                        ))
+                        .keyboardType(.numberPad)
+                        .multilineTextAlignment(.trailing)
+                        .accessibilityLabel("Strokes on hole \(hole)")
+                    }
+                }
+            } footer: {
+                Text(hasInvalidScore ? "Enter 1–99 strokes or leave the hole blank." : "Leave any hole blank to skip it.")
+            }
+            if let total = scorecard.total {
+                LabeledContent("Total score", value: total.formatted())
+            }
+        }
+        .navigationTitle("Scorecard")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Save Scores") {
+                    onSave(scorecard)
+                    dismiss()
+                }
+                .disabled(hasInvalidScore)
+            }
+        }
+    }
 }
 
 #Preview {

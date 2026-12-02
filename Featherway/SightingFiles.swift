@@ -34,18 +34,43 @@ struct SightingLocation: Codable {
     }
 }
 
+enum RoundLength: Int, CaseIterable, Codable {
+    case nine = 9
+    case eighteen = 18
+}
+
+struct RoundScorecard: Codable {
+    let length: RoundLength
+    let scores: [Int: Int]
+
+    init(length: RoundLength = .eighteen, scores: [Int: Int] = [:]) {
+        self.length = length
+        self.scores = scores.filter { (1...length.rawValue).contains($0.key) && Self.validStrokes.contains($0.value) }
+    }
+
+    static let validStrokes = 1...99
+
+    var total: Int? {
+        guard scores.count == length.rawValue else { return nil }
+        return scores.values.reduce(0, +)
+    }
+}
+
 struct ActiveRound {
     let id: UUID
     let startedAt: Date
     let course: String
     let lastSavedHole: Int?
+    var scorecard: RoundScorecard
 
-    init?(course: String, lastSavedHole: Int? = nil, id: UUID = UUID(), startedAt: Date = .now) {
+    init?(course: String, lastSavedHole: Int? = nil, id: UUID = UUID(), startedAt: Date = .now,
+          scorecard: RoundScorecard = RoundScorecard()) {
         let trimmed = course.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
         self.id = id
         self.startedAt = startedAt
         self.course = trimmed
+        self.scorecard = scorecard
         self.lastSavedHole = lastSavedHole.flatMap { (1...18).contains($0) ? $0 : nil }
     }
 
@@ -55,15 +80,21 @@ struct ActiveRound {
 
     func recording(_ location: SightingLocation?) -> ActiveRound {
         guard let location, location.courseKey == courseKey, let hole = location.hole else { return self }
-        return ActiveRound(course: course, lastSavedHole: hole, id: id, startedAt: startedAt) ?? self
+        return ActiveRound(course: course, lastSavedHole: hole, id: id, startedAt: startedAt, scorecard: scorecard) ?? self
     }
 
     static func load(from defaults: UserDefaults = .standard) -> ActiveRound? {
         guard let values = defaults.dictionary(forKey: "activeRound"),
               let course = values["course"] as? String else { return nil }
         let id = (values["id"] as? String).flatMap(UUID.init(uuidString:))
+        let length = (values["roundLength"] as? Int).flatMap(RoundLength.init(rawValue:)) ?? .eighteen
+        let savedScores = values["holeScores"] as? [String: Int] ?? [:]
+        let scores = (1...length.rawValue).reduce(into: [Int: Int]()) { result, hole in
+            result[hole] = savedScores[String(hole)]
+        }
         let round = ActiveRound(course: course, lastSavedHole: values["lastSavedHole"] as? Int,
-                                id: id ?? UUID(), startedAt: values["startedAt"] as? Date ?? .now)
+                                id: id ?? UUID(), startedAt: values["startedAt"] as? Date ?? .now,
+                                scorecard: RoundScorecard(length: length, scores: scores))
         if id == nil { store(round, in: defaults) }
         return round
     }
@@ -72,6 +103,8 @@ struct ActiveRound {
         if let round {
             var values: [String: Any] = ["course": round.course, "id": round.id.uuidString, "startedAt": round.startedAt]
             values["lastSavedHole"] = round.lastSavedHole
+            values["roundLength"] = round.scorecard.length.rawValue
+            values["holeScores"] = Dictionary(uniqueKeysWithValues: round.scorecard.scores.map { (String($0.key), $0.value) })
             defaults.set(values, forKey: "activeRound")
         } else {
             defaults.removeObject(forKey: "activeRound")
@@ -86,6 +119,7 @@ struct CompletedRound: Codable, Identifiable {
     let endedAt: Date
     let notes: String?
     let totalScore: Int?
+    let scorecard: RoundScorecard?
 
     init(_ active: ActiveRound, notes: String, totalScore: Int?, endedAt: Date = .now) {
         id = active.id
@@ -94,7 +128,8 @@ struct CompletedRound: Codable, Identifiable {
         self.endedAt = endedAt
         let text = notes.trimmingCharacters(in: .whitespacesAndNewlines)
         self.notes = text.isEmpty ? nil : text
-        self.totalScore = totalScore
+        self.totalScore = active.scorecard.total ?? totalScore
+        self.scorecard = active.scorecard
     }
 }
 
