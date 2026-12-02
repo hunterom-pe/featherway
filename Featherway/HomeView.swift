@@ -490,75 +490,137 @@ struct HomeView: View {
 
     private var roundEditor: some View {
         NavigationStack {
-            Form {
-                if let round {
-                    Section("Golf course") {
-                        TextField("Course name", text: $draftCourse)
-                            .textInputAutocapitalization(.words)
-                        RecentCourseChoices(courses: recentCourses, selection: $draftCourse)
-                    }
-                    NavigationLink {
-                        scorecardEditor(for: round)
-                    } label: {
-                        LabeledContent("Scorecard", value: "\(round.scorecard.scores.count) of \(round.scorecard.length.rawValue) holes")
-                    }
-                    NavigationLink("End Round") {
-                        finishRound(round)
-                    }
-                } else {
-                    roundCourseSection
-                    Section("Round length") {
-                        Picker("Round length", selection: $draftRoundLength) {
-                            Text("9 holes").tag(RoundLength.nine)
-                            Text("18 holes").tag(RoundLength.eighteen)
-                        }
-                        .pickerStyle(.segmented)
-
-                        if draftRoundLength == .nine {
-                            Picker("Holes played", selection: $draftBackNine) {
-                                Text("Front nine").tag(false)
-                                Text("Back nine").tag(true)
-                            }
-                            .pickerStyle(.segmented)
-                        }
-                    }
-                }
-            }
-            .scrollContentBackground(.hidden)
-            .scrollDismissesKeyboard(.interactively)
-            .background(Palette.ivory)
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                if round == nil {
-                    Button {
-                        saveRoundCourse(selectedRoundCourse ?? draftCourse)
-                    } label: {
-                        Text("Start Round")
-                            .font(.system(.title3, design: .serif).weight(.semibold))
-                            .frame(maxWidth: .infinity, minHeight: 48)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .buttonBorderShape(.roundedRectangle(radius: 14))
-                    .disabled(ActiveRound(course: selectedRoundCourse ?? draftCourse) == nil)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
-                    .background(Palette.ivory.ignoresSafeArea(edges: .bottom))
-                }
-            }
-            .navigationTitle(round == nil ? "Start a Round" : "Current round")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { showingRound = false }
-                }
-                if round != nil {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Save") { saveRoundCourse(draftCourse) }
-                            .disabled(ActiveRound(course: draftCourse) == nil)
-                    }
-                }
+            if let round {
+                currentRound(round)
+            } else {
+                roundSetup
             }
         }
         .tint(Palette.forest)
+    }
+
+    private var roundSetup: some View {
+        Form {
+            roundCourseSection
+            Section("Round length") {
+                Picker("Round length", selection: $draftRoundLength) {
+                    Text("9 holes").tag(RoundLength.nine)
+                    Text("18 holes").tag(RoundLength.eighteen)
+                }
+                .pickerStyle(.segmented)
+
+                if draftRoundLength == .nine {
+                    Picker("Holes played", selection: $draftBackNine) {
+                        Text("Front nine").tag(false)
+                        Text("Back nine").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                }
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .scrollDismissesKeyboard(.interactively)
+        .background(Palette.ivory)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            roundActionBar("Start Round", disabled: ActiveRound(course: selectedRoundCourse ?? draftCourse) == nil) {
+                saveRoundCourse(selectedRoundCourse ?? draftCourse)
+            }
+        }
+        .navigationTitle("Start a Round")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Cancel") { showingRound = false }
+            }
+        }
+    }
+
+    private func currentRound(_ active: ActiveRound) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(verbatim: active.course)
+                        .font(.system(.title, design: .serif).weight(.semibold))
+                        .accessibilityAddTraits(.isHeader)
+                    Text(active.scorecard.roundLabel)
+                        .font(.subheadline)
+                        .foregroundStyle(Palette.sage)
+                    Divider()
+                    RoundScoreSummary(scorecard: active.scorecard)
+                }
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Palette.stone.opacity(0.42), in: .rect(cornerRadius: 14))
+
+                NavigationLink {
+                    scorecardEditor(for: active)
+                } label: {
+                    Label("Open Scorecard", systemImage: "list.bullet.rectangle")
+                        .font(.system(.title3, design: .serif).weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.roundedRectangle(radius: 14))
+
+                NavigationLink {
+                    Form {
+                        Section("Golf course") {
+                            TextField("Course name", text: $draftCourse)
+                                .textInputAutocapitalization(.words)
+                            RecentCourseChoices(courses: recentCourses, selection: $draftCourse)
+                        }
+                    }
+                    .scrollContentBackground(.hidden)
+                    .background(Palette.ivory)
+                    .navigationTitle("Change Course")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Save") { saveRoundCourse(draftCourse) }
+                                .disabled(ActiveRound(course: draftCourse) == nil)
+                        }
+                    }
+                } label: {
+                    Label("Change Course", systemImage: "flag")
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+
+                Divider()
+
+                NavigationLink {
+                    finishRound(active)
+                } label: {
+                    Label("End Round", systemImage: "flag.checkered")
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .foregroundStyle(Palette.copper)
+            }
+            .padding(16)
+        }
+        .background(Palette.ivory)
+        .navigationTitle("Current Round")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Done") { showingRound = false }
+            }
+        }
+    }
+
+    private func roundActionBar(_ title: String, disabled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(.title3, design: .serif).weight(.semibold))
+                .frame(maxWidth: .infinity, minHeight: 48)
+        }
+        .buttonStyle(.borderedProminent)
+        .buttonBorderShape(.roundedRectangle(radius: 14))
+        .disabled(disabled)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(Palette.ivory.ignoresSafeArea(edges: .bottom))
     }
 
     private var roundCourseSection: some View {
@@ -682,18 +744,43 @@ struct HomeView: View {
     }
 
     private func finishRound(_ active: ActiveRound) -> some View {
-        Form {
-            Section(active.course) {
-                if let total = active.scorecard.total {
-                    LabeledContent("Scorecard total", value: total.formatted())
+        let linkedSightings = sightings.filter { detailsByURL[$0]?.roundID == active.id }.count
+        let invalidTotal = active.scorecard.total == nil && !roundScore.isEmpty && (Int(roundScore) ?? 0) < 1
+        return Form {
+            Section {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(verbatim: active.course)
+                        .font(.system(.title2, design: .serif).weight(.semibold))
+                        .accessibilityAddTraits(.isHeader)
+                    Text(active.scorecard.roundLabel)
+                        .font(.subheadline)
+                        .foregroundStyle(Palette.sage)
+                }
+                if loadFailed {
+                    Text("Sightings unavailable").foregroundStyle(.secondary)
                 } else {
-                    TextField("Total score (optional)", text: $roundScore)
+                    LabeledContent("Bird sightings", value: linkedSightings.formatted())
+                }
+                RoundScoreSummary(scorecard: active.scorecard)
+            }
+
+            if active.scorecard.total == nil {
+                Section("Optional score") {
+                    TextField("Enter total score", text: $roundScore)
                         .keyboardType(.numberPad)
                 }
-                TextField("Round notes (optional)", text: $roundNotes, axis: .vertical)
+            }
+
+            Section("Round notes") {
+                TextField("Add a note (optional)", text: $roundNotes, axis: .vertical)
                     .lineLimit(3...6)
             }
-            Button("Save Round") {
+        }
+        .scrollContentBackground(.hidden)
+        .scrollDismissesKeyboard(.interactively)
+        .background(Palette.ivory)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            roundActionBar("Save Round", disabled: invalidTotal) {
                 let entry = CompletedRound(active, notes: roundNotes, totalScore: Int(roundScore))
                 do {
                     try SightingFiles.local.saveRound(entry)
@@ -703,10 +790,10 @@ struct HomeView: View {
                     roundSaveFailed = true
                 }
             }
-            .disabled(active.scorecard.total == nil && !roundScore.isEmpty && (Int(roundScore) ?? 0) < 1)
         }
         .navigationTitle("Finish Round")
-        .alert("Couldn’t save this round", isPresented: $roundSaveFailed) {
+        .navigationBarTitleDisplayMode(.inline)
+        .alert("Couldn’t save the round", isPresented: $roundSaveFailed) {
             Button("OK") {}
         } message: {
             Text("Your round is still active. Try saving again.")
@@ -1660,6 +1747,32 @@ struct HomeView: View {
 
 }
 
+private extension RoundScorecard {
+    var roundLabel: LocalizedStringKey {
+        switch length {
+        case .eighteen: "18 holes"
+        case .nine: isBackNine ? "Back nine · Holes 10–18" : "Front nine · Holes 1–9"
+        }
+    }
+}
+
+private struct RoundScoreSummary: View {
+    let scorecard: RoundScorecard
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            LabeledContent("Holes scored", value: "\(scorecard.scores.count) of \(scorecard.holes.count)")
+            if let total = scorecard.total {
+                LabeledContent("Total score", value: total.formatted())
+            } else if !scorecard.scores.isEmpty {
+                LabeledContent("Strokes entered", value: scorecard.scores.values.reduce(0, +).formatted())
+            }
+        }
+        .font(.subheadline)
+        .monospacedDigit()
+    }
+}
+
 private struct RoundScorecardEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State private var entries: [Int: String]
@@ -1680,21 +1793,42 @@ private struct RoundScorecardEditor: View {
             Section {
                 ForEach(scorecard.holes, id: \.self) { hole in
                     LabeledContent("Hole \(hole)") {
-                        TextField("Strokes", text: Binding(
+                        TextField("—", text: Binding(
                             get: { entries[hole] ?? "" },
                             set: { entries[hole] = $0 }
                         ))
                         .keyboardType(.numberPad)
-                        .multilineTextAlignment(.trailing)
+                        .multilineTextAlignment(.center)
+                        .font(.system(.title3, design: .monospaced).weight(.medium))
+                        .frame(minWidth: 64, idealWidth: 72, maxWidth: 100, minHeight: 44)
+                        .background(HomeView.Palette.stone.opacity(0.45), in: .rect(cornerRadius: 8))
                         .accessibilityLabel("Strokes on hole \(hole)")
                     }
                 }
             } footer: {
-                Text(hasInvalidScore ? "Enter 1–99 strokes or leave the hole blank." : "Leave any hole blank to skip it.")
+                Text("Leave any hole blank to skip it.")
             }
-            if let total = scorecard.total {
-                LabeledContent("Total score", value: total.formatted())
+        }
+        .scrollContentBackground(.hidden)
+        .scrollDismissesKeyboard(.interactively)
+        .background(HomeView.Palette.ivory)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(scorecard.roundLabel)
+                    .font(.system(.headline, design: .serif))
+                RoundScoreSummary(scorecard: scorecard)
+                if hasInvalidScore {
+                    Text("Enter 1–99 strokes or leave the hole blank.")
+                        .font(.footnote)
+                        .foregroundStyle(HomeView.Palette.copper)
+                }
             }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(HomeView.Palette.stone, in: .rect(cornerRadius: 14))
+            .padding(.horizontal, 16)
+            .padding(.vertical, 4)
+            .background(HomeView.Palette.ivory, ignoresSafeAreaEdges: [])
         }
         .navigationTitle("Scorecard")
         .navigationBarTitleDisplayMode(.inline)
