@@ -429,30 +429,40 @@ struct HomeView: View {
     }
 
     private var roundJournal: some View {
-        NavigationStack {
+        let courses = passportCourses
+        let roundsByCourse = Dictionary(grouping: completedRounds) {
+            SightingLocation.courseKey(for: $0.course)
+        }
+        let photosByCourse = Dictionary(grouping: sightings) { detailsByURL[$0]?.location?.courseKey }
+        return NavigationStack {
             List {
                 if journalLoadFailed {
                     Button("Couldn’t load rounds. Try again") { loadRounds() }
-                } else if completedRounds.isEmpty {
-                    ContentUnavailableView("No completed rounds yet", systemImage: "flag",
-                                           description: Text("Finish a round to see it here."))
-                } else {
+                }
+                if !courses.isEmpty {
                     Section("Course Passport") {
-                        let byCourse = Dictionary(grouping: completedRounds) { SightingLocation.courseKey(for: $0.course) }
-                        ForEach(byCourse.keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }, id: \.self) { key in
-                            if let entries = byCourse[key], let course = entries.first?.course {
-                                NavigationLink {
-                                    coursePassport(course, rounds: entries)
-                                } label: {
-                                    LabeledContent(course, value: entries.count == 1 ? "1 round" : "\(entries.count) rounds")
+                        ForEach(courses, id: \.courseKey) { course in
+                            let rounds = roundsByCourse[course.courseKey] ?? []
+                            let photos = photosByCourse[course.courseKey] ?? []
+                            NavigationLink {
+                                coursePassport(course.course, rounds: rounds, photos: photos)
+                            } label: {
+                                if rounds.isEmpty {
+                                    LabeledContent(course.course, value: photos.count == 1 ? "1 sighting" : "\(photos.count) sightings")
+                                } else {
+                                    LabeledContent(course.course, value: rounds.count == 1 ? "1 round" : "\(rounds.count) rounds")
                                 }
                             }
                         }
                     }
-                    Section("Completed rounds") {
-                        ForEach(completedRounds) { entry in
-                            roundLink(entry)
-                        }
+                }
+                Section("Completed rounds") {
+                    if completedRounds.isEmpty && !journalLoadFailed {
+                        Text("Finish a round to see it here.")
+                            .foregroundStyle(.secondary)
+                    }
+                    ForEach(completedRounds) { entry in
+                        roundLink(entry)
                     }
                 }
             }
@@ -466,25 +476,61 @@ struct HomeView: View {
         .tint(Palette.forest)
     }
 
-    private func coursePassport(_ course: String, rounds: [CompletedRound]) -> some View {
-        let ids = Set(rounds.map(\.id))
-        let photos = sightings.filter { url in
-            detailsByURL[url]?.roundID.map { ids.contains($0) } ?? false
-        }
+    private var passportCourses: [SightingLocation] {
+        var seen = Set<String>()
+        let roundCourses = completedRounds.compactMap { SightingLocation(course: $0.course, hole: nil) }
+        return (roundCourses + savedCourses)
+            .filter { !$0.courseKey.isEmpty && seen.insert($0.courseKey).inserted }
+            .sorted { $0.course.localizedStandardCompare($1.course) == .orderedAscending }
+    }
+
+    private func coursePassport(_ course: String, rounds: [CompletedRound], photos: [URL]) -> some View {
+        let photosByHole = Dictionary(grouping: photos) { detailsByURL[$0]?.location?.hole }
+        let holes = photosByHole.keys.compactMap { $0 }.sorted()
         let namedCount = BirdGroup.groups(for: photos, details: detailsByURL).filter { !$0.id.isEmpty }.count
         return List {
             Section {
                 LabeledContent("Rounds", value: rounds.count.formatted())
                 LabeledContent("Sightings", value: photos.count.formatted())
                 LabeledContent("Named birds", value: namedCount.formatted())
+                if let bestScore = rounds.compactMap(\.totalScore).min() {
+                    LabeledContent("Best recorded score", value: bestScore.formatted())
+                }
             }
-            Section("Rounds") {
-                ForEach(rounds) { entry in
-                    roundLink(entry)
+            if !rounds.isEmpty {
+                Section("Rounds") {
+                    ForEach(rounds) { entry in
+                        roundLink(entry)
+                    }
+                }
+            }
+            ForEach(holes, id: \.self) { hole in
+                Section("Hole \(hole)") {
+                    journalSightings(photosByHole[hole] ?? [])
+                }
+            }
+            if let unassigned = photosByHole[nil] {
+                Section("Sightings without a hole") {
+                    journalSightings(unassigned)
                 }
             }
         }
         .navigationTitle(course)
+    }
+
+    private func journalSightings(_ photos: [URL]) -> some View {
+        ForEach(photos, id: \.self) { photo in
+            Button {
+                journalPhoto = photo
+                showingJournal = false
+            } label: {
+                HStack {
+                    thumbnail(photo).frame(width: 60)
+                        .accessibilityHidden(true)
+                    Text(verbatim: details(for: photo).name ?? "Unnamed sighting")
+                }
+            }
+        }
     }
 
     private func roundLink(_ entry: CompletedRound) -> some View {
@@ -517,17 +563,7 @@ struct HomeView: View {
                     Text("No sightings saved during this round.")
                         .foregroundStyle(.secondary)
                 }
-                ForEach(photos, id: \.self) { photo in
-                    Button {
-                        journalPhoto = photo
-                        showingJournal = false
-                    } label: {
-                        HStack {
-                            thumbnail(photo).frame(width: 60)
-                            Text(verbatim: details(for: photo).name ?? "Unnamed sighting")
-                        }
-                    }
-                }
+                journalSightings(photos)
             }
         }
         .navigationTitle(entry.course)
