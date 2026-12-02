@@ -3,6 +3,7 @@ import MapKit
 import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
+import WebKit
 
 struct HomeView: View {
     @State private var justSavedPhoto: URL?
@@ -372,6 +373,14 @@ struct HomeView: View {
                 }
                 Section {
                     Button("Beta Feedback", systemImage: "bubble.left") { closeSettings(for: .feedback) }
+                }
+                Section("Legal") {
+                    NavigationLink("Privacy Policy") {
+                        LegalPage(title: "Privacy Policy", filename: "index")
+                    }
+                    NavigationLink("Terms of Use") {
+                        LegalPage(title: "Terms of Use", filename: "terms")
+                    }
                 }
             }
             .scrollContentBackground(.hidden)
@@ -801,57 +810,40 @@ struct HomeView: View {
     }
 
     private var roundJournal: some View {
-        let courses = passportCourses
-        let favorites = favoriteCourseKeys
-        let orderedCourses = courses.filter { favorites.contains($0.courseKey) }
-            + courses.filter { !favorites.contains($0.courseKey) }
-        let roundsByCourse = Dictionary(grouping: completedRounds) {
-            SightingLocation.courseKey(for: $0.course)
-        }
-        let photosByCourse = Dictionary(grouping: sightings) { detailsByURL[$0]?.location?.courseKey }
+        let photosByRound = Dictionary(grouping: sightings) { detailsByURL[$0]?.roundID }
         return NavigationStack {
             List {
-                if journalLoadFailed {
-                    Button("Couldn’t load rounds. Try again") { loadRounds() }
-                }
-                if !journalLoadFailed && !completedRounds.isEmpty {
-                    NavigationLink {
-                        roundStats
-                    } label: {
-                        Label("Personal Stats", systemImage: "chart.bar")
-                    }
-                }
-                if !courses.isEmpty {
-                    Section("Course Passport") {
-                        ForEach(orderedCourses, id: \.courseKey) { course in
-                            let rounds = roundsByCourse[course.courseKey] ?? []
-                            let photos = photosByCourse[course.courseKey] ?? []
-                            NavigationLink {
-                                coursePassport(course.course, rounds: rounds, photos: photos)
-                            } label: {
-                                let summary = rounds.isEmpty
-                                    ? (photos.count == 1 ? "1 sighting" : "\(photos.count) sightings")
-                                    : (rounds.count == 1 ? "1 round" : "\(rounds.count) rounds")
-                                LabeledContent {
-                                    Text(summary)
-                                } label: {
-                                    if favorites.contains(course.courseKey) {
-                                        Label(course.course, systemImage: "star.fill")
-                                    } else {
-                                        Text(verbatim: course.course)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
                 Section("Completed rounds") {
-                    if completedRounds.isEmpty && !journalLoadFailed {
+                    if journalLoadFailed {
+                        Button("Couldn’t load rounds. Try again") { loadRounds() }
+                    } else if completedRounds.isEmpty {
                         Text("Finish a round to see it here.")
                             .foregroundStyle(.secondary)
                     }
-                    ForEach(completedRounds) { entry in
-                        roundLink(entry)
+                    ForEach(completedRounds.prefix(3)) { entry in
+                        roundLink(entry, photos: photosByRound[entry.id] ?? [])
+                    }
+                }
+
+                Section {
+                    NavigationLink {
+                        passportIndex
+                    } label: {
+                        Label("Course Passport", systemImage: "map")
+                    }
+                    if !journalLoadFailed && !completedRounds.isEmpty {
+                        NavigationLink {
+                            roundStats
+                        } label: {
+                            Label("Personal Stats", systemImage: "chart.bar")
+                        }
+                    }
+                }
+                if completedRounds.count > 3 {
+                    Section("Earlier rounds") {
+                        ForEach(completedRounds.dropFirst(3)) { entry in
+                            roundLink(entry, photos: photosByRound[entry.id] ?? [])
+                        }
                     }
                 }
             }
@@ -860,6 +852,49 @@ struct HomeView: View {
             .navigationTitle("Round Journal")
         }
         .tint(Palette.forest)
+    }
+
+    private var passportIndex: some View {
+        let courses = passportCourses
+        let favorites = favoriteCourseKeys
+        let ordered = courses.filter { favorites.contains($0.courseKey) }
+            + courses.filter { !favorites.contains($0.courseKey) }
+        let roundsByCourse = Dictionary(grouping: completedRounds) {
+            SightingLocation.courseKey(for: $0.course)
+        }
+        let photosByCourse = Dictionary(grouping: sightings) { detailsByURL[$0]?.location?.courseKey }
+        let photosByRound = Dictionary(grouping: sightings) { detailsByURL[$0]?.roundID }
+
+        return List {
+            if courses.isEmpty {
+                ContentUnavailableView("No courses yet", systemImage: "map",
+                                       description: Text("Finish a round or add a course to a sighting."))
+            }
+            ForEach(ordered, id: \.courseKey) { course in
+                let rounds = roundsByCourse[course.courseKey] ?? []
+                let photos = photosByCourse[course.courseKey] ?? []
+                NavigationLink {
+                    coursePassport(course.course, rounds: rounds, photos: photos, photosByRound: photosByRound)
+                } label: {
+                    LabeledContent {
+                        if rounds.isEmpty {
+                            Text(photos.count == 1 ? "1 sighting" : "\(photos.count) sightings")
+                        } else {
+                            Text(rounds.count == 1 ? "1 round" : "\(rounds.count) rounds")
+                        }
+                    } label: {
+                        if favorites.contains(course.courseKey) {
+                            Label(course.course, systemImage: "star.fill")
+                        } else {
+                            Text(verbatim: course.course)
+                        }
+                    }
+                }
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(Palette.ivory)
+        .navigationTitle("Course Passport")
     }
 
     private var roundStats: some View {
@@ -892,6 +927,8 @@ struct HomeView: View {
                 Text("These totals use sightings linked to a completed round.")
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(Palette.ivory)
         .navigationTitle("Personal Stats")
     }
 
@@ -912,27 +949,14 @@ struct HomeView: View {
         return passportCourses.filter { keys.contains($0.courseKey) }
     }
 
-    private func coursePassport(_ course: String, rounds: [CompletedRound], photos: [URL]) -> some View {
+    private func coursePassport(_ course: String, rounds: [CompletedRound], photos: [URL],
+                                photosByRound: [UUID?: [URL]]) -> some View {
         let photosByHole = Dictionary(grouping: photos) { detailsByURL[$0]?.location?.hole }
         let holes = photosByHole.keys.compactMap { $0 }.sorted()
         let namedCount = BirdGroup.groups(for: photos, details: detailsByURL).filter { !$0.id.isEmpty }.count
         let courseKey = SightingLocation.courseKey(for: course)
         let isFavorite = favoriteCourseKeys.contains(courseKey)
         return List {
-            Section {
-                Button {
-                    var keys = favoriteCourseKeys
-                    if isFavorite {
-                        keys.remove(courseKey)
-                    } else {
-                        keys.insert(courseKey)
-                    }
-                    storedFavoriteCourseKeys = keys.sorted().joined(separator: "\n")
-                } label: {
-                    Label(isFavorite ? "Remove from Favorites" : "Add to Favorites",
-                          systemImage: isFavorite ? "star.fill" : "star")
-                }
-            }
             Section {
                 LabeledContent("Rounds", value: rounds.count.formatted())
                 LabeledContent("Sightings", value: photos.count.formatted())
@@ -950,10 +974,24 @@ struct HomeView: View {
                     LabeledContent("Best score (length unknown)", value: best.formatted())
                 }
             }
+            Section {
+                Button {
+                    var keys = favoriteCourseKeys
+                    if isFavorite {
+                        keys.remove(courseKey)
+                    } else {
+                        keys.insert(courseKey)
+                    }
+                    storedFavoriteCourseKeys = keys.sorted().joined(separator: "\n")
+                } label: {
+                    Label(isFavorite ? "Remove from Favorites" : "Add to Favorites",
+                          systemImage: isFavorite ? "star.fill" : "star")
+                }
+            }
             if !rounds.isEmpty {
-                Section("Rounds") {
+                Section("Past rounds") {
                     ForEach(rounds) { entry in
-                        roundLink(entry)
+                        roundLink(entry, photos: photosByRound[entry.id] ?? [])
                     }
                 }
             }
@@ -968,6 +1006,8 @@ struct HomeView: View {
                 }
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(Palette.ivory)
         .navigationTitle(course)
     }
 
@@ -985,16 +1025,29 @@ struct HomeView: View {
         }
     }
 
-    private func roundLink(_ entry: CompletedRound) -> some View {
+    private func roundLink(_ entry: CompletedRound, photos: [URL]) -> some View {
         NavigationLink {
             roundDetails(entry)
         } label: {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: entry.course)
-                Text(entry.startedAt.formatted(date: .abbreviated, time: .omitted))
-                    .font(.subheadline)
-                    .foregroundStyle(Palette.sage)
+            HStack(spacing: 12) {
+                if let cover = photos.first {
+                    thumbnail(cover).frame(width: 58)
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(verbatim: entry.course)
+                        .font(.system(.headline, design: .serif))
+                    Text(entry.startedAt.formatted(date: .abbreviated, time: .omitted))
+                    if !loadFailed {
+                        Text(photos.count == 1 ? "1 bird sighting" : "\(photos.count) bird sightings")
+                    }
+                    if let score = entry.totalScore {
+                        Text("Score \(score)")
+                    }
+                }
+                .font(.subheadline)
+                .foregroundStyle(Palette.forest)
             }
+            .padding(.vertical, 3)
         }
     }
 
@@ -1002,24 +1055,20 @@ struct HomeView: View {
         let photos = sightings.filter { detailsByURL[$0]?.roundID == entry.id }
         return List {
             Section {
-                LabeledContent("Date", value: entry.startedAt.formatted(date: .long, time: .omitted))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(verbatim: entry.course)
+                        .font(.system(.title2, design: .serif).weight(.semibold))
+                        .accessibilityAddTraits(.isHeader)
+                    Text(entry.startedAt.formatted(date: .long, time: .omitted))
+                        .font(.subheadline)
+                        .foregroundStyle(Palette.sage)
+                }
                 if let score = entry.totalScore {
                     LabeledContent("Total score", value: score.formatted())
                 }
-                if let notes = entry.notes {
-                    Text(verbatim: notes)
+                if !loadFailed {
+                    LabeledContent("Bird sightings", value: photos.count.formatted())
                 }
-            }
-            if let scorecard = entry.scorecard, !scorecard.scores.isEmpty {
-                Section(scorecard.isBackNine ? "Scorecard (back nine)" : "Scorecard (\(scorecard.length.rawValue) holes)") {
-                    ForEach(scorecard.scores.keys.sorted(), id: \.self) { hole in
-                        if let strokes = scorecard.scores[hole] {
-                            LabeledContent("Hole \(hole)", value: strokes.formatted())
-                        }
-                    }
-                }
-            }
-            Section {
                 Button {
                     preparingRoundRecap = true
                     Task { await prepareRoundRecap(entry, photos: photos) }
@@ -1030,14 +1079,37 @@ struct HomeView: View {
                 .disabled(preparingRoundRecap)
             }
             Section("Sightings") {
-                if photos.isEmpty {
+                if loadFailed {
+                    Button("Couldn’t load sightings. Try again") { loadSightings() }
+                } else if photos.isEmpty {
                     Text("No sightings saved during this round.")
                         .foregroundStyle(.secondary)
                 }
                 journalSightings(photos)
             }
+            if let scorecard = entry.scorecard, !scorecard.scores.isEmpty {
+                Section {
+                    ForEach(scorecard.scores.keys.sorted(), id: \.self) { hole in
+                        if let strokes = scorecard.scores[hole] {
+                            LabeledContent("Hole \(hole)", value: strokes.formatted())
+                        }
+                    }
+                } header: {
+                    Text("Scorecard")
+                } footer: {
+                    Text(scorecard.roundLabel)
+                }
+            }
+            if let notes = entry.notes {
+                Section("Round notes") {
+                    Text(verbatim: notes)
+                }
+            }
         }
-        .navigationTitle(entry.course)
+        .scrollContentBackground(.hidden)
+        .background(Palette.ivory)
+        .navigationTitle("Round Details")
+        .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $roundRecap) { card in
             NavigationStack {
                 ScrollView {
@@ -1846,6 +1918,59 @@ private struct RoundScorecardEditor: View {
 
 #Preview {
     HomeView()
+}
+
+private struct LegalPage: View {
+    let title: String
+    let filename: String
+
+    var body: some View {
+        Group {
+            if let file = Bundle.main.url(forResource: filename, withExtension: "html", subdirectory: "Legal") {
+                LegalWebView(file: file)
+            } else {
+                ContentUnavailableView("Document unavailable", systemImage: "doc")
+            }
+        }
+        .background(HomeView.Palette.ivory)
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct LegalWebView: UIViewRepresentable {
+    let file: URL
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeUIView(context: Context) -> WKWebView {
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = .nonPersistent()
+        let webView = WKWebView(frame: .zero, configuration: configuration)
+        webView.navigationDelegate = context.coordinator
+        webView.loadFileURL(file, allowingReadAccessTo: file.deletingLastPathComponent())
+        return webView
+    }
+
+    func updateUIView(_ uiView: WKWebView, context: Context) {}
+
+    final class Coordinator: NSObject, WKNavigationDelegate {
+        func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
+                     decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+            guard let url = action.request.url else {
+                decisionHandler(.cancel)
+                return
+            }
+            if url.isFileURL {
+                decisionHandler(.allow)
+            } else {
+                decisionHandler(.cancel)
+                if action.navigationType == .linkActivated && url.scheme == "https" {
+                    UIApplication.shared.open(url)
+                }
+            }
+        }
+    }
 }
 
 private struct FeatherwayBackupDocument: FileDocument {

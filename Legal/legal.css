@@ -1,0 +1,18 @@
+:root {
+  color-scheme: light;
+  background: #f3eee3;
+  color: #183727;
+  font: 100%/1.6 system-ui, sans-serif;
+}
+main {
+  max-width: 42rem;
+  margin: 0 auto;
+  padding: 1rem 1.15rem 2rem;
+}
+h1, h2 {
+  font-family: Georgia, serif;
+  line-height: 1.2;
+}
+h1 { font-size: 1.9rem; }
+h2 { font-size: 1.25rem; margin-top: 1.5rem; }
+a { color: #8c411c; }
