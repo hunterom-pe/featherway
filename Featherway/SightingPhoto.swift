@@ -30,7 +30,7 @@ struct SightingPhoto: View {
         }
     }
 
-    fileprivate static func load(_ url: URL, maximumSize: Int) async -> UIImage? {
+    static func load(_ url: URL, maximumSize: Int) async -> UIImage? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
@@ -121,14 +121,15 @@ private final class PhotoScrollView: UIScrollView, UIScrollViewDelegate {
     }
 }
 
-private struct SightingShareCard: Identifiable, Transferable {
+struct FeatherwayShareCard: Identifiable, Transferable {
     let id = UUID()
     let image: UIImage
     let jpeg: Data
+    var filename = "Featherway Sighting"
 
     static var transferRepresentation: some TransferRepresentation {
         DataRepresentation(exportedContentType: .jpeg) { card in card.jpeg }
-            .suggestedFileName("Featherway Sighting")
+            .suggestedFileName { card in card.filename }
     }
 }
 
@@ -158,7 +159,7 @@ struct SightingDetailView: View {
     @State private var saveFailed = false
     @State private var confirmingDelete = false
     @State private var deleteFailed = false
-    @State private var shareCard: SightingShareCard?
+    @State private var shareCard: FeatherwayShareCard?
     @State private var preparingCard = false
     @State private var shareFailed = false
 
@@ -428,7 +429,7 @@ struct SightingDetailView: View {
             shareFailed = true
             return
         }
-        shareCard = SightingShareCard(image: image, jpeg: jpeg)
+        shareCard = FeatherwayShareCard(image: image, jpeg: jpeg)
     }
 
     private func openEditor(identify: Bool = false) {

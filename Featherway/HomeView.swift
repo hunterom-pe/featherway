@@ -21,6 +21,9 @@ struct HomeView: View {
     @State private var roundSaveFailed = false
     @State private var journalLoadFailed = false
     @State private var completedRounds: [CompletedRound] = []
+    @State private var roundRecap: FeatherwayShareCard?
+    @State private var preparingRoundRecap = false
+    @State private var roundRecapFailed = false
     @State private var journalPhoto: URL?
     @State private var round = ActiveRound.load()
     @State private var draftCourse = ""
@@ -558,6 +561,16 @@ struct HomeView: View {
                     Text(verbatim: notes)
                 }
             }
+            Section {
+                Button {
+                    preparingRoundRecap = true
+                    Task { await prepareRoundRecap(entry, photos: photos) }
+                } label: {
+                    Label(preparingRoundRecap ? "Preparing Recap…" : "Share Round Recap",
+                          systemImage: "square.and.arrow.up")
+                }
+                .disabled(preparingRoundRecap)
+            }
             Section("Sightings") {
                 if photos.isEmpty {
                     Text("No sightings saved during this round.")
@@ -567,6 +580,91 @@ struct HomeView: View {
             }
         }
         .navigationTitle(entry.course)
+        .sheet(item: $roundRecap) { card in
+            NavigationStack {
+                ScrollView {
+                    VStack(spacing: 16) {
+                        Image(uiImage: card.image)
+                            .resizable()
+                            .scaledToFit()
+                            .accessibilityLabel("Featherway round recap card")
+                        ShareLink(item: card, preview: SharePreview("Featherway round recap", image: Image(uiImage: card.image))) {
+                            Label("Share Card", systemImage: "square.and.arrow.up")
+                        }
+                        .buttonStyle(.borderedProminent)
+                    }
+                    .padding()
+                    .frame(maxWidth: 520)
+                    .frame(maxWidth: .infinity)
+                }
+                .background(Palette.ivory)
+                .navigationTitle("Round Recap")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Done") { roundRecap = nil }
+                    }
+                }
+            }
+            .tint(Palette.forest)
+        }
+        .alert("Couldn’t prepare the round recap", isPresented: $roundRecapFailed) {
+            Button("OK") {}
+        }
+    }
+
+    @MainActor
+    private func prepareRoundRecap(_ entry: CompletedRound, photos: [URL]) async {
+        defer { preparingRoundRecap = false }
+
+        let coverURL = photos.max { lhs, rhs in
+            (sightingDate(lhs) ?? .distantPast) < (sightingDate(rhs) ?? .distantPast)
+        }
+        let coverName = coverURL.flatMap { details(for: $0).name }
+        let cover: UIImage?
+        if let coverURL {
+            cover = await SightingPhoto.load(coverURL, maximumSize: 1200)
+        } else {
+            cover = nil
+        }
+        let count = photos.count
+        let renderer = ImageRenderer(content:
+            VStack(alignment: .leading, spacing: 12) {
+                Label("Featherway Round Recap", systemImage: "bird")
+                    .font(.system(.headline, design: .serif))
+                    .foregroundStyle(Palette.copper)
+                Text(verbatim: entry.course)
+                    .font(.system(size: 32, weight: .semibold, design: .serif))
+                Text(entry.startedAt.formatted(date: .long, time: .omitted))
+                if let cover {
+                    Image(uiImage: cover)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(maxWidth: .infinity, maxHeight: 380)
+                        .clipShape(.rect(cornerRadius: 12))
+                    if let coverName {
+                        Text(verbatim: coverName)
+                            .font(.system(.headline, design: .serif))
+                    }
+                }
+                Text(count == 1 ? "1 bird sighting" : "\(count) bird sightings")
+                if let score = entry.totalScore {
+                    Text("Total score: \(score)")
+                }
+            }
+            .foregroundStyle(Palette.forest)
+            .padding(24)
+            .frame(width: 480, alignment: .leading)
+            .background(Palette.ivory)
+            .environment(\.colorScheme, .light)
+            .environment(\.dynamicTypeSize, .large)
+        )
+        renderer.scale = 2
+        guard let image = renderer.uiImage, let jpeg = image.jpegData(compressionQuality: 0.9) else {
+            roundRecapFailed = true
+            return
+        }
+        roundRecap = FeatherwayShareCard(image: image, jpeg: jpeg, filename: "Featherway Round Recap")
     }
 
     private func myBirds(_ groups: [BirdGroup]) -> some View {
