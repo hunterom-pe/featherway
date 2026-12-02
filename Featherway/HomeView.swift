@@ -464,6 +464,13 @@ struct HomeView: View {
                 if journalLoadFailed {
                     Button("Couldn’t load rounds. Try again") { loadRounds() }
                 }
+                if !journalLoadFailed && !completedRounds.isEmpty {
+                    NavigationLink {
+                        roundStats
+                    } label: {
+                        Label("Personal Stats", systemImage: "chart.bar")
+                    }
+                }
                 if !courses.isEmpty {
                     Section("Course Passport") {
                         ForEach(orderedCourses, id: \.courseKey) { course in
@@ -506,6 +513,39 @@ struct HomeView: View {
             }
         }
         .tint(Palette.forest)
+    }
+
+    private var roundStats: some View {
+        let completedIDs = Set(completedRounds.map(\.id))
+        let playedCourses = Set(completedRounds.map { SightingLocation.courseKey(for: $0.course) })
+        let scoredRounds = completedRounds.filter { $0.totalScore != nil }.count
+        let linkedPhotos = sightings.filter { photo in
+            guard let roundID = detailsByURL[photo]?.roundID else { return false }
+            return completedIDs.contains(roundID)
+        }
+        let namedBirds = BirdGroup.groups(for: linkedPhotos, details: detailsByURL)
+            .filter { !$0.id.isEmpty }.count
+
+        return List {
+            Section("Golf") {
+                LabeledContent("Completed rounds", value: completedRounds.count.formatted())
+                LabeledContent("Courses played", value: playedCourses.count.formatted())
+                LabeledContent("Rounds with scores", value: scoredRounds.formatted())
+            }
+            Section {
+                if loadFailed {
+                    Button("Couldn’t load sightings. Try again") { loadSightings() }
+                } else {
+                    LabeledContent("Sightings", value: linkedPhotos.count.formatted())
+                    LabeledContent("Named birds", value: namedBirds.formatted())
+                }
+            } header: {
+                Text("Birds during completed rounds")
+            } footer: {
+                Text("These totals use sightings linked to a completed round.")
+            }
+        }
+        .navigationTitle("Personal Stats")
     }
 
     private var passportCourses: [SightingLocation] {
