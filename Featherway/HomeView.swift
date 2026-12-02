@@ -1,3 +1,5 @@
+import CoreLocation
+import MapKit
 import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
@@ -15,6 +17,7 @@ struct HomeView: View {
     @State private var showingBackupMessage = false
 
     @AppStorage("favoriteCourseKeys") private var storedFavoriteCourseKeys = ""
+    @StateObject private var nearbyCourseLookup = NearbyCourseLookup()
     @State private var showingRound = false
     @State private var showingJournal = false
     @State private var roundNotes = ""
@@ -225,7 +228,7 @@ struct HomeView: View {
         }) {
             roundJournal
         }
-        .sheet(isPresented: $showingRound) {
+        .sheet(isPresented: $showingRound, onDismiss: { nearbyCourseLookup.reset() }) {
             roundEditor
         }
     }
@@ -372,6 +375,7 @@ struct HomeView: View {
                     Text("Use this course for new sightings. Choose a hole when you take a photo.")
                 }
                 if round == nil {
+                    NearbyCoursesSection(selection: $draftCourse, lookup: nearbyCourseLookup)
                     Picker("Round length", selection: $draftRoundLength) {
                         Text("9 holes").tag(RoundLength.nine)
                         Text("18 holes").tag(RoundLength.eighteen)
@@ -1547,5 +1551,180 @@ private struct FeatherwayBackupDocument: FileDocument {
 
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
         FileWrapper(regularFileWithContents: data)
+    }
+}
+
+private struct NearbyCoursesSection: View {
+    @Binding var selection: String
+    @ObservedObject var lookup: NearbyCourseLookup
+
+    var body: some View {
+        Section {
+            Button {
+                lookup.findCourses()
+            } label: {
+                Label("Find Nearby Courses", systemImage: "location")
+            }
+            .disabled(lookup.isSearching)
+
+            if lookup.isSearching {
+                ProgressView("Finding courses…")
+            }
+            if let message = lookup.message {
+                Text(message).foregroundStyle(.secondary)
+            }
+            ForEach(lookup.courses, id: \.self) { course in
+                Button {
+                    selection = course
+                } label: {
+                    HStack {
+                        Text(verbatim: course)
+                        Spacer()
+                        if SightingLocation.courseKey(for: selection) == SightingLocation.courseKey(for: course) {
+                            Image(systemName: "checkmark")
+                                .accessibilityLabel("Selected")
+                        }
+                    }
+                }
+            }
+        } footer: {
+            Text("Use your location once to find golf courses through Apple Maps, or enter the course name above.")
+        }
+    }
+}
+
+@MainActor
+private final class NearbyCourseLookup: NSObject, ObservableObject, @preconcurrency CLLocationManagerDelegate {
+    @Published private(set) var courses: [String] = []
+    @Published private(set) var isSearching = false
+    @Published private(set) var message: String?
+
+    private var manager: CLLocationManager?
+    private var search: MKLocalSearch?
+    private var searchTask: Task<Void, Never>?
+    private var timeout: Task<Void, Never>?
+    private let radius: CLLocationDistance = 25_000
+
+    func findCourses() {
+        guard !isSearching else { return }
+        courses = []
+        message = nil
+        isSearching = true
+        let manager = CLLocationManager()
+        self.manager = manager
+        manager.desiredAccuracy = kCLLocationAccuracyKilometer
+        manager.delegate = self
+        if manager.authorizationStatus == .notDetermined {
+            manager.requestWhenInUseAuthorization()
+        } else {
+            handleAuthorization(manager)
+        }
+    }
+
+    func reset() {
+        cancel()
+        courses = []
+        message = nil
+    }
+
+    private func cancel() {
+        timeout?.cancel()
+        timeout = nil
+        manager?.delegate = nil
+        manager?.stopUpdatingLocation()
+        manager = nil
+        searchTask?.cancel()
+        searchTask = nil
+        search?.cancel()
+        search = nil
+        isSearching = false
+    }
+
+    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        handleAuthorization(manager)
+    }
+
+    private func handleAuthorization(_ manager: CLLocationManager) {
+        guard manager === self.manager else { return }
+        switch manager.authorizationStatus {
+        case .notDetermined:
+            break
+        case .authorizedAlways, .authorizedWhenInUse:
+            guard timeout == nil else { return }
+            timeout = Task { [weak self] in
+                do {
+                    try await Task.sleep(for: .seconds(20))
+                } catch {
+                    return
+                }
+                self?.finish(message: "Nearby search timed out. You can try again or enter the course name.")
+            }
+            manager.requestLocation()
+        case .denied, .restricted:
+            finish(message: "Location access is unavailable. Enter the course name or choose a saved course.")
+        @unknown default:
+            finish(message: "Couldn’t use your location. Enter the course name or choose a saved course.")
+        }
+    }
+
+    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        guard manager === self.manager else { return }
+        finish(message: "Couldn’t get your location. Try again or enter the course name.")
+    }
+
+    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        guard manager === self.manager, search == nil else { return }
+        guard let location = locations.last, location.horizontalAccuracy >= 0 else {
+            finish(message: "Couldn’t get your location. Try again or enter the course name.")
+            return
+        }
+        let search: MKLocalSearch
+        if #available(iOS 18.0, *) {
+            let request = MKLocalPointsOfInterestRequest(center: location.coordinate, radius: radius)
+            request.pointOfInterestFilter = MKPointOfInterestFilter(including: [.golf])
+            search = MKLocalSearch(request: request)
+        } else {
+            let request = MKLocalSearch.Request()
+            request.naturalLanguageQuery = "Golf course"
+            request.resultTypes = .pointOfInterest
+            request.region = MKCoordinateRegion(center: location.coordinate,
+                                                latitudinalMeters: radius * 2, longitudinalMeters: radius * 2)
+            search = MKLocalSearch(request: request)
+        }
+        self.search = search
+        searchTask = Task { [weak self] in
+            do {
+                let response = try await search.start()
+                guard !Task.isCancelled else { return }
+                self?.accept(response, from: location)
+            } catch {
+                guard !Task.isCancelled else { return }
+                let empty = (error as? MKError)?.code == .placemarkNotFound
+                self?.finish(message: empty
+                    ? "No nearby courses found. Enter the course name or choose a saved course."
+                    : "Couldn’t search for courses. Check your connection or enter the course name.")
+            }
+        }
+    }
+
+    private func accept(_ response: MKLocalSearch.Response, from location: CLLocation) {
+        let nearby = response.mapItems.compactMap { item -> (name: String, distance: CLLocationDistance)? in
+            guard let name = item.name?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty,
+                  let courseLocation = item.placemark.location else { return nil }
+            let distance = location.distance(from: courseLocation)
+            guard distance <= radius else { return nil }
+            return (name, distance)
+        }.sorted { $0.distance < $1.distance }
+        var seen = Set<String>()
+        courses = nearby
+            .filter { seen.insert(SightingLocation.courseKey(for: $0.name)).inserted }
+            .prefix(8)
+            .map(\.name)
+        finish(message: courses.isEmpty ? "No nearby courses found. Enter the course name or choose a saved course." : nil)
+    }
+
+    private func finish(message: String?) {
+        cancel()
+        self.message = message
     }
 }
