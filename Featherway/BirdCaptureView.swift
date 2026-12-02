@@ -20,6 +20,8 @@ struct BirdCaptureView: View {
     @State private var birdName = ""
     @State private var saving = false
     @State private var saveFailed = false
+    @State private var showingLocation = false
+    @State private var showingDetails = false
 
     init(round: ActiveRound?, recentCourses: [String], savedBirdNames: [String], initialPhoto: UIImage?, captureDate: Date?, onSave: @escaping (URL) -> Void) {
         _observedAt = State(initialValue: captureDate ?? .now)
@@ -49,92 +51,7 @@ struct BirdCaptureView: View {
                 }
                 .ignoresSafeArea()
             case .review(let image):
-                VStack(spacing: 0) {
-                    HStack {
-                        Image(.heronMark)
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 29, height: 42)
-                            .accessibilityHidden(true)
-                        Text("Featherway")
-                            .font(.system(.title, design: .serif))
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding()
-                    .foregroundStyle(HomeView.Palette.ivory)
-                    .background(HomeView.Palette.forest)
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 16) {
-                            holePicker
-                            Image(uiImage: image)
-                                .resizable()
-                                .scaledToFit()
-                                .clipShape(.rect(cornerRadius: 16))
-                                .accessibilityLabel("Your captured photo")
-                            Text("Your bird photo")
-                                .font(.system(.largeTitle, design: .serif))
-                                .accessibilityAddTraits(.isHeader)
-                            Text("You can save this sighting without a bird name.")
-                                .font(.footnote)
-                                .foregroundStyle(HomeView.Palette.sage)
-                            TextField("Bird name (optional)", text: $birdName)
-                                .textFieldStyle(.roundedBorder)
-                                .textInputAutocapitalization(.words)
-                                .submitLabel(.done)
-                                .disabled(saving)
-                            SavedBirdNameChoices(names: savedBirdNames, selection: $birdName)
-                                .disabled(saving)
-                            BirdIdentificationControl(birdName: $birdName) { image }
-                                .disabled(saving)
-                            TextField("Golf course (optional)", text: $course)
-                                .textFieldStyle(.roundedBorder)
-                                .textInputAutocapitalization(.words)
-                                .submitLabel(.done)
-                                .disabled(saving)
-                            RecentCourseChoices(courses: recentCourses, selection: $course)
-                                .disabled(saving)
-                            DatePicker("Sighting date", selection: $observedAt)
-                                .disabled(saving)
-                            TextField("Field notes (optional)", text: $notes, axis: .vertical)
-                                .lineLimit(2...6)
-                                .textFieldStyle(.roundedBorder)
-                                .disabled(saving)
-                        }
-                        .padding()
-                    }
-                    Button(saving ? "Saving…" : "Save Sighting") {
-                        guard !saving else { return }
-                        saving = true
-                        Task {
-                            do {
-                                let location = SightingLocation(course: course, hole: hole)
-                                let roundID = location?.courseKey == round?.courseKey ? round?.id : nil
-                                let url = try await Self.save(image, name: birdName, notes: notes,
-                                                              observedAt: observedAt, location: location, roundID: roundID)
-                                onSave(url)
-                                dismiss()
-                            } catch {
-                                saving = false
-                                saveFailed = true
-                            }
-                        }
-                    }
-                    .disabled(saving)
-                        .foregroundStyle(HomeView.Palette.ivory)
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.large)
-                        .padding(.top, 8)
-                    Button("Discard Photo", role: .cancel) { dismiss() }
-                        .disabled(saving)
-                        .padding(.top, 20)
-                        .padding(.bottom, 6)
-                }
-                .interactiveDismissDisabled(saving)
-                .alert("Couldn’t save the sighting", isPresented: $saveFailed) {
-                    Button("OK") {}
-                } message: {
-                    Text("Check the available storage on this iPhone and try again. Your photo is still here.")
-                }
+                review(image)
             case .denied:
                 notice("Camera access is off", "Turn on Camera in Featherway’s Settings to take a bird photo.", settings: true)
             case .restricted:
@@ -153,6 +70,187 @@ struct BirdCaptureView: View {
             if phase == .active, case .denied = stage,
                AVCaptureDevice.authorizationStatus(for: .video) != .denied {
                 stage = .checking
+            }
+        }
+    }
+
+    private func review(_ image: UIImage) -> some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                Image(.heronMark)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 21, height: 30)
+                    .accessibilityHidden(true)
+                Text("Review Sighting")
+                    .font(.system(.title2, design: .serif).weight(.medium))
+                    .accessibilityAddTraits(.isHeader)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity)
+            .foregroundStyle(HomeView.Palette.ivory)
+            .background(HomeView.Palette.forest, ignoresSafeAreaEdges: [])
+
+            ScrollView {
+                VStack(spacing: 12) {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(maxWidth: .infinity, maxHeight: 190)
+                        .background(HomeView.Palette.stone)
+                        .clipShape(.rect(cornerRadius: 16))
+                        .accessibilityLabel("Photo being reviewed")
+
+                    reviewCard {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Bird name")
+                                .font(.subheadline.weight(.medium))
+                            TextField("Enter a bird name", text: $birdName)
+                                .font(.system(.title2, design: .serif).weight(.medium))
+                                .textInputAutocapitalization(.words)
+                                .submitLabel(.done)
+                                .accessibilityLabel("Bird name")
+                            SavedBirdNameChoices(names: savedBirdNames, selection: $birdName)
+                            Divider()
+                            BirdIdentificationControl(birdName: $birdName, reviewStyle: true) { image }
+                            if birdName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                Text("You can save without a name.")
+                                    .font(.footnote)
+                                    .foregroundStyle(HomeView.Palette.sage)
+                            }
+                        }
+                    }
+
+                    reviewCard {
+                        DisclosureGroup(isExpanded: $showingLocation) {
+                            VStack(alignment: .leading, spacing: 10) {
+                                TextField("Golf course (optional)", text: $course)
+                                    .textFieldStyle(.roundedBorder)
+                                    .textInputAutocapitalization(.words)
+                                    .submitLabel(.done)
+                                RecentCourseChoices(courses: recentCourses, selection: $course)
+                                holePicker
+                                if hole != nil {
+                                    Button("Clear Hole") { hole = nil }
+                                        .frame(minHeight: 44)
+                                }
+                            }
+                            .padding(.top, 10)
+                        } label: {
+                            reviewRow("Course & Hole", detail: locationSummary, icon: "flag")
+                        }
+                    }
+
+                    reviewCard {
+                        DisclosureGroup(isExpanded: $showingDetails) {
+                            VStack(alignment: .leading, spacing: 10) {
+                                DatePicker("Sighting date", selection: $observedAt)
+                                TextField("Field notes (optional)", text: $notes, axis: .vertical)
+                                    .lineLimit(2...6)
+                                    .textFieldStyle(.roundedBorder)
+                            }
+                            .padding(.top, 10)
+                        } label: {
+                            reviewRow("Sighting Details",
+                                      detail: observedAt.formatted(date: .abbreviated, time: .shortened),
+                                      icon: "calendar")
+                        }
+                    }
+                }
+                .padding(14)
+                .disabled(saving)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            reviewActions(image)
+        }
+        .interactiveDismissDisabled(saving)
+        .alert("Couldn’t save the sighting", isPresented: $saveFailed) {
+            Button("OK") {}
+        } message: {
+            Text("Check the available storage on this iPhone and try again. Your photo is still here.")
+        }
+    }
+
+    private var locationSummary: String {
+        let location = SightingLocation(course: course, hole: hole)
+        return location?.displayText ?? "Add course or hole"
+    }
+
+    private func reviewCard<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        content()
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(HomeView.Palette.stone.opacity(0.30), in: .rect(cornerRadius: 14))
+            .overlay {
+                RoundedRectangle(cornerRadius: 14)
+                    .strokeBorder(HomeView.Palette.sage.opacity(0.24))
+                    .allowsHitTesting(false)
+            }
+    }
+
+    private func reviewRow(_ title: String, detail: String, icon: String) -> some View {
+        Label {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .font(.system(.headline, design: .serif))
+                Text(detail)
+                    .font(.subheadline)
+                    .foregroundStyle(HomeView.Palette.sage)
+            }
+        } icon: {
+            Image(systemName: icon)
+                .foregroundStyle(HomeView.Palette.copper)
+                .accessibilityHidden(true)
+        }
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+
+    private func reviewActions(_ image: UIImage) -> some View {
+        VStack(spacing: 4) {
+            Button {
+                saveSighting(image)
+            } label: {
+                Label(saving ? "Saving…" : "Save Sighting", systemImage: "checkmark.circle")
+                    .font(.system(.title3, design: .serif).weight(.semibold))
+                    .foregroundStyle(HomeView.Palette.ivory)
+                    .padding(.vertical, 6)
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .background(HomeView.Palette.copper, in: .rect(cornerRadius: 14))
+            }
+            .buttonStyle(.plain)
+
+            Button("Discard Photo", role: .cancel) { dismiss() }
+                .font(.subheadline.weight(.medium))
+                .frame(minHeight: 44)
+        }
+        .disabled(saving)
+        .padding(.horizontal, 14)
+        .padding(.top, 8)
+        .background(alignment: .top) {
+            HomeView.Palette.ivory
+                .overlay(alignment: .top) {
+                    Divider().overlay(HomeView.Palette.sage.opacity(0.18))
+                }
+                .ignoresSafeArea(edges: .bottom)
+        }
+    }
+
+    private func saveSighting(_ image: UIImage) {
+        guard !saving else { return }
+        saving = true
+        Task {
+            do {
+                let location = SightingLocation(course: course, hole: hole)
+                let roundID = location?.courseKey == round?.courseKey ? round?.id : nil
+                let url = try await Self.save(image, name: birdName, notes: notes,
+                                              observedAt: observedAt, location: location, roundID: roundID)
+                onSave(url)
+                dismiss()
+            } catch {
+                saving = false
+                saveFailed = true
             }
         }
     }
@@ -289,6 +387,7 @@ struct RecentCourseChoices: View {
 struct BirdIdentificationControl: View {
     @Binding var birdName: String
     var autoStart = false
+    var reviewStyle = false
     let loadImage: () async -> UIImage?
     @State private var startedAutomatically = false
     @State private var choosingRegion = false
@@ -307,9 +406,7 @@ struct BirdIdentificationControl: View {
                     Text("Couldn’t check this photo. Try again or enter a name.")
                         .font(.footnote)
                 }
-                Button("Suggest Bird Name", systemImage: "sparkles") {
-                    identifyBird()
-                }
+                suggestButton
             case .checking:
                 ProgressView("Checking photo…")
             case .noMatch(let centerCrop):
@@ -344,6 +441,8 @@ struct BirdIdentificationControl: View {
                 EmptyView()
             } else {
                 Button("Choose Photo Area", systemImage: "viewfinder") { choosingRegion = true }
+                    .font(reviewStyle ? .subheadline : nil)
+                    .frame(minHeight: reviewStyle ? 44 : nil, alignment: .leading)
                     .buttonStyle(.borderless)
             }
         }
@@ -357,6 +456,23 @@ struct BirdIdentificationControl: View {
             guard autoStart, !startedAutomatically else { return }
             startedAutomatically = true
             identifyBird()
+        }
+    }
+
+    @ViewBuilder
+    private var suggestButton: some View {
+        let button = Button {
+            identifyBird()
+        } label: {
+            Label("Suggest Bird Name", systemImage: "sparkles")
+        }
+        if reviewStyle {
+            button
+                .font(.subheadline.weight(.semibold))
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+        } else {
+            button
         }
     }
 
