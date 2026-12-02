@@ -14,6 +14,7 @@ struct HomeView: View {
     @State private var backupMessage = ""
     @State private var showingBackupMessage = false
 
+    @AppStorage("favoriteCourseKeys") private var storedFavoriteCourseKeys = ""
     @State private var showingRound = false
     @State private var showingJournal = false
     @State private var roundNotes = ""
@@ -368,6 +369,24 @@ struct HomeView: View {
                 } footer: {
                     Text("Use this course for new sightings. Choose a hole when you take a photo.")
                 }
+                if round == nil && !favoriteCourses.isEmpty {
+                    Section("Favorite courses") {
+                        ForEach(favoriteCourses, id: \.courseKey) { course in
+                            Button {
+                                draftCourse = course.course
+                            } label: {
+                                HStack {
+                                    Text(verbatim: course.course)
+                                    Spacer()
+                                    if SightingLocation.courseKey(for: draftCourse) == course.courseKey {
+                                        Image(systemName: "checkmark")
+                                            .accessibilityLabel("Selected")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 if let round {
                     NavigationLink("End Round") {
                         finishRound(round)
@@ -433,6 +452,9 @@ struct HomeView: View {
 
     private var roundJournal: some View {
         let courses = passportCourses
+        let favorites = favoriteCourseKeys
+        let orderedCourses = courses.filter { favorites.contains($0.courseKey) }
+            + courses.filter { !favorites.contains($0.courseKey) }
         let roundsByCourse = Dictionary(grouping: completedRounds) {
             SightingLocation.courseKey(for: $0.course)
         }
@@ -444,16 +466,23 @@ struct HomeView: View {
                 }
                 if !courses.isEmpty {
                     Section("Course Passport") {
-                        ForEach(courses, id: \.courseKey) { course in
+                        ForEach(orderedCourses, id: \.courseKey) { course in
                             let rounds = roundsByCourse[course.courseKey] ?? []
                             let photos = photosByCourse[course.courseKey] ?? []
                             NavigationLink {
                                 coursePassport(course.course, rounds: rounds, photos: photos)
                             } label: {
-                                if rounds.isEmpty {
-                                    LabeledContent(course.course, value: photos.count == 1 ? "1 sighting" : "\(photos.count) sightings")
-                                } else {
-                                    LabeledContent(course.course, value: rounds.count == 1 ? "1 round" : "\(rounds.count) rounds")
+                                let summary = rounds.isEmpty
+                                    ? (photos.count == 1 ? "1 sighting" : "\(photos.count) sightings")
+                                    : (rounds.count == 1 ? "1 round" : "\(rounds.count) rounds")
+                                LabeledContent {
+                                    Text(summary)
+                                } label: {
+                                    if favorites.contains(course.courseKey) {
+                                        Label(course.course, systemImage: "star.fill")
+                                    } else {
+                                        Text(verbatim: course.course)
+                                    }
                                 }
                             }
                         }
@@ -487,11 +516,36 @@ struct HomeView: View {
             .sorted { $0.course.localizedStandardCompare($1.course) == .orderedAscending }
     }
 
+    private var favoriteCourseKeys: Set<String> {
+        Set(storedFavoriteCourseKeys.split(separator: "\n").map(String.init))
+    }
+
+    private var favoriteCourses: [SightingLocation] {
+        let keys = favoriteCourseKeys
+        return passportCourses.filter { keys.contains($0.courseKey) }
+    }
+
     private func coursePassport(_ course: String, rounds: [CompletedRound], photos: [URL]) -> some View {
         let photosByHole = Dictionary(grouping: photos) { detailsByURL[$0]?.location?.hole }
         let holes = photosByHole.keys.compactMap { $0 }.sorted()
         let namedCount = BirdGroup.groups(for: photos, details: detailsByURL).filter { !$0.id.isEmpty }.count
+        let courseKey = SightingLocation.courseKey(for: course)
+        let isFavorite = favoriteCourseKeys.contains(courseKey)
         return List {
+            Section {
+                Button {
+                    var keys = favoriteCourseKeys
+                    if isFavorite {
+                        keys.remove(courseKey)
+                    } else {
+                        keys.insert(courseKey)
+                    }
+                    storedFavoriteCourseKeys = keys.sorted().joined(separator: "\n")
+                } label: {
+                    Label(isFavorite ? "Remove from Favorites" : "Add to Favorites",
+                          systemImage: isFavorite ? "star.fill" : "star")
+                }
+            }
             Section {
                 LabeledContent("Rounds", value: rounds.count.formatted())
                 LabeledContent("Sightings", value: photos.count.formatted())
