@@ -23,6 +23,7 @@ struct HomeView: View {
     @State private var roundNotes = ""
     @State private var roundScore = ""
     @State private var draftRoundLength = RoundLength.eighteen
+    @State private var draftBackNine = false
     @State private var roundSaveFailed = false
     @State private var journalLoadFailed = false
     @State private var completedRounds: [CompletedRound] = []
@@ -247,6 +248,7 @@ struct HomeView: View {
                 roundNotes = ""
                 roundScore = ""
                 draftRoundLength = round?.scorecard.length ?? .eighteen
+                draftBackNine = round?.scorecard.isBackNine ?? false
                 showingRound = true
             }
         }
@@ -380,6 +382,12 @@ struct HomeView: View {
                         Text("9 holes").tag(RoundLength.nine)
                         Text("18 holes").tag(RoundLength.eighteen)
                     }
+                    if draftRoundLength == .nine {
+                        Picker("Holes played", selection: $draftBackNine) {
+                            Text("Front nine (1–9)").tag(false)
+                            Text("Back nine (10–18)").tag(true)
+                        }
+                    }
                 }
                 if round == nil && !favoriteCourses.isEmpty {
                     Section("Favorite courses") {
@@ -429,7 +437,8 @@ struct HomeView: View {
                             let rememberedHole = updated.courseKey == round?.courseKey ? round?.lastSavedHole : nil
                             setRound(ActiveRound(course: updated.course, lastSavedHole: rememberedHole,
                                                  id: round?.id ?? updated.id, startedAt: round?.startedAt ?? updated.startedAt,
-                                                 scorecard: round?.scorecard ?? RoundScorecard(length: draftRoundLength)))
+                                                 scorecard: round?.scorecard ?? RoundScorecard(length: draftRoundLength,
+                                                                                                 isBackNine: draftBackNine)))
                         }
                     }
                     .disabled(ActiveRound(course: draftCourse) == nil)
@@ -617,10 +626,14 @@ struct HomeView: View {
                 LabeledContent("Rounds", value: rounds.count.formatted())
                 LabeledContent("Sightings", value: photos.count.formatted())
                 LabeledContent("Named birds", value: namedCount.formatted())
-                ForEach(RoundLength.allCases, id: \.self) { length in
-                    if let best = rounds.filter({ $0.scorecard?.length == length }).compactMap(\.totalScore).min() {
-                        LabeledContent("Best score (\(length.rawValue) holes)", value: best.formatted())
-                    }
+                if let best = rounds.filter({ $0.scorecard?.length == .eighteen }).compactMap(\.totalScore).min() {
+                    LabeledContent("Best score (18 holes)", value: best.formatted())
+                }
+                if let best = rounds.filter({ $0.scorecard?.length == .nine && $0.scorecard?.isBackNine == false }).compactMap(\.totalScore).min() {
+                    LabeledContent("Best score (front nine)", value: best.formatted())
+                }
+                if let best = rounds.filter({ $0.scorecard?.isBackNine == true }).compactMap(\.totalScore).min() {
+                    LabeledContent("Best score (back nine)", value: best.formatted())
                 }
                 if let best = rounds.filter({ $0.scorecard == nil }).compactMap(\.totalScore).min() {
                     LabeledContent("Best score (length unknown)", value: best.formatted())
@@ -688,7 +701,7 @@ struct HomeView: View {
                 }
             }
             if let scorecard = entry.scorecard, !scorecard.scores.isEmpty {
-                Section("Scorecard (\(scorecard.length.rawValue) holes)") {
+                Section(scorecard.isBackNine ? "Scorecard (back nine)" : "Scorecard (\(scorecard.length.rawValue) holes)") {
                     ForEach(scorecard.scores.keys.sorted(), id: \.self) { hole in
                         if let strokes = scorecard.scores[hole] {
                             LabeledContent("Hole \(hole)", value: strokes.formatted())
@@ -1485,22 +1498,22 @@ struct HomeView: View {
 private struct RoundScorecardEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State private var entries: [Int: String]
-    private let length: RoundLength
+    private let original: RoundScorecard
     private let onSave: (RoundScorecard) -> Void
 
     init(scorecard: RoundScorecard, onSave: @escaping (RoundScorecard) -> Void) {
-        length = scorecard.length
+        original = scorecard
         _entries = State(initialValue: scorecard.scores.mapValues { String($0) })
         self.onSave = onSave
     }
 
     var body: some View {
         let scores = entries.compactMapValues { Int($0) }
-        let scorecard = RoundScorecard(length: length, scores: scores)
+        let scorecard = RoundScorecard(length: original.length, isBackNine: original.isBackNine, scores: scores)
         let hasInvalidScore = scorecard.scores.count != entries.values.filter { !$0.isEmpty }.count
         Form {
             Section {
-                ForEach(1...length.rawValue, id: \.self) { hole in
+                ForEach(scorecard.holes, id: \.self) { hole in
                     LabeledContent("Hole \(hole)") {
                         TextField("Strokes", text: Binding(
                             get: { entries[hole] ?? "" },

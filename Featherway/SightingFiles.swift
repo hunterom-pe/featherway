@@ -42,10 +42,19 @@ enum RoundLength: Int, CaseIterable, Codable {
 struct RoundScorecard: Codable {
     let length: RoundLength
     let scores: [Int: Int]
+    private let backNine: Bool?
 
-    init(length: RoundLength = .eighteen, scores: [Int: Int] = [:]) {
+    init(length: RoundLength = .eighteen, isBackNine: Bool = false, scores: [Int: Int] = [:]) {
         self.length = length
-        self.scores = scores.filter { (1...length.rawValue).contains($0.key) && Self.validStrokes.contains($0.value) }
+        backNine = length == .nine && isBackNine ? true : nil
+        let holes = backNine == true ? 10...18 : 1...length.rawValue
+        self.scores = scores.filter { holes.contains($0.key) && Self.validStrokes.contains($0.value) }
+    }
+
+    var isBackNine: Bool { length == .nine && backNine == true }
+
+    var holes: ClosedRange<Int> {
+        isBackNine ? 10...18 : 1...length.rawValue
     }
 
     static let validStrokes = 1...99
@@ -89,12 +98,16 @@ struct ActiveRound {
         let id = (values["id"] as? String).flatMap(UUID.init(uuidString:))
         let length = (values["roundLength"] as? Int).flatMap(RoundLength.init(rawValue:)) ?? .eighteen
         let savedScores = values["holeScores"] as? [String: Int] ?? [:]
-        let scores = (1...length.rawValue).reduce(into: [Int: Int]()) { result, hole in
-            result[hole] = savedScores[String(hole)]
+        let scores = savedScores.reduce(into: [Int: Int]()) { result, entry in
+            if let hole = Int(entry.key) {
+                result[hole] = entry.value
+            }
         }
         let round = ActiveRound(course: course, lastSavedHole: values["lastSavedHole"] as? Int,
                                 id: id ?? UUID(), startedAt: values["startedAt"] as? Date ?? .now,
-                                scorecard: RoundScorecard(length: length, scores: scores))
+                                scorecard: RoundScorecard(length: length,
+                                                          isBackNine: values["backNine"] as? Bool ?? false,
+                                                          scores: scores))
         if id == nil { store(round, in: defaults) }
         return round
     }
@@ -104,6 +117,7 @@ struct ActiveRound {
             var values: [String: Any] = ["course": round.course, "id": round.id.uuidString, "startedAt": round.startedAt]
             values["lastSavedHole"] = round.lastSavedHole
             values["roundLength"] = round.scorecard.length.rawValue
+            values["backNine"] = round.scorecard.isBackNine
             values["holeScores"] = Dictionary(uniqueKeysWithValues: round.scorecard.scores.map { (String($0.key), $0.value) })
             defaults.set(values, forKey: "activeRound")
         } else {
