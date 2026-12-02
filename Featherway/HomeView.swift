@@ -34,6 +34,8 @@ struct HomeView: View {
     @State private var roundRecapFailed = false
     @State private var round = ActiveRound.load()
     @State private var draftCourse = ""
+    @State private var selectedRoundCourse: String?
+    @FocusState private var roundCourseFieldFocused: Bool
 
     @State private var selectedTab = Tab.home
 
@@ -352,6 +354,7 @@ struct HomeView: View {
 
     private func openRoundEditor() {
         draftCourse = round?.course ?? ""
+        selectedRoundCourse = nil
         roundNotes = ""
         roundScore = ""
         draftRoundLength = round?.scorecard.length ?? .eighteen
@@ -488,47 +491,12 @@ struct HomeView: View {
     private var roundEditor: some View {
         NavigationStack {
             Form {
-                Section {
-                    TextField("Course name", text: $draftCourse)
-                        .textInputAutocapitalization(.words)
-                    RecentCourseChoices(courses: recentCourses, selection: $draftCourse)
-                } header: {
-                    Text("Golf course")
-                } footer: {
-                    Text("Use this course for new sightings. Choose a hole when you take a photo.")
-                }
-                if round == nil {
-                    CourseSearchSection(selection: $draftCourse, lookup: courseLookup)
-                    Picker("Round length", selection: $draftRoundLength) {
-                        Text("9 holes").tag(RoundLength.nine)
-                        Text("18 holes").tag(RoundLength.eighteen)
-                    }
-                    if draftRoundLength == .nine {
-                        Picker("Holes played", selection: $draftBackNine) {
-                            Text("Front nine (1–9)").tag(false)
-                            Text("Back nine (10–18)").tag(true)
-                        }
-                    }
-                }
-                if round == nil && !favoriteCourses.isEmpty {
-                    Section("Favorite courses") {
-                        ForEach(favoriteCourses, id: \.courseKey) { course in
-                            Button {
-                                draftCourse = course.course
-                            } label: {
-                                HStack {
-                                    Text(verbatim: course.course)
-                                    Spacer()
-                                    if SightingLocation.courseKey(for: draftCourse) == course.courseKey {
-                                        Image(systemName: "checkmark")
-                                            .accessibilityLabel("Selected")
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
                 if let round {
+                    Section("Golf course") {
+                        TextField("Course name", text: $draftCourse)
+                            .textInputAutocapitalization(.words)
+                        RecentCourseChoices(courses: recentCourses, selection: $draftCourse)
+                    }
                     NavigationLink {
                         scorecardEditor(for: round)
                     } label: {
@@ -537,31 +505,165 @@ struct HomeView: View {
                     NavigationLink("End Round") {
                         finishRound(round)
                     }
+                } else {
+                    roundCourseSection
+                    Section("Round length") {
+                        Picker("Round length", selection: $draftRoundLength) {
+                            Text("9 holes").tag(RoundLength.nine)
+                            Text("18 holes").tag(RoundLength.eighteen)
+                        }
+                        .pickerStyle(.segmented)
+
+                        if draftRoundLength == .nine {
+                            Picker("Holes played", selection: $draftBackNine) {
+                                Text("Front nine").tag(false)
+                                Text("Back nine").tag(true)
+                            }
+                            .pickerStyle(.segmented)
+                        }
+                    }
                 }
             }
             .scrollContentBackground(.hidden)
+            .scrollDismissesKeyboard(.interactively)
             .background(Palette.ivory)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if round == nil {
+                    Button {
+                        saveRoundCourse(selectedRoundCourse ?? draftCourse)
+                    } label: {
+                        Text("Start Round")
+                            .font(.system(.title3, design: .serif).weight(.semibold))
+                            .frame(maxWidth: .infinity, minHeight: 48)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.roundedRectangle(radius: 14))
+                    .disabled(ActiveRound(course: selectedRoundCourse ?? draftCourse) == nil)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .background(Palette.ivory.ignoresSafeArea(edges: .bottom))
+                }
+            }
             .navigationTitle(round == nil ? "Start a Round" : "Current round")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { showingRound = false }
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(round == nil ? "Start" : "Save") {
-                        if let updated = ActiveRound(course: draftCourse) {
-                            let rememberedHole = updated.courseKey == round?.courseKey ? round?.lastSavedHole : nil
-                            setRound(ActiveRound(course: updated.course, lastSavedHole: rememberedHole,
-                                                 id: round?.id ?? updated.id, startedAt: round?.startedAt ?? updated.startedAt,
-                                                 scorecard: round?.scorecard ?? RoundScorecard(length: draftRoundLength,
-                                                                                                 isBackNine: draftBackNine)))
-                        }
+                if round != nil {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Save") { saveRoundCourse(draftCourse) }
+                            .disabled(ActiveRound(course: draftCourse) == nil)
                     }
-                    .disabled(ActiveRound(course: draftCourse) == nil)
                 }
             }
         }
         .tint(Palette.forest)
+    }
+
+    private var roundCourseSection: some View {
+        Section("Golf course") {
+            if let selectedRoundCourse {
+                HStack {
+                    Label(selectedRoundCourse, systemImage: "flag")
+                        .font(.system(.headline, design: .serif))
+                    Spacer()
+                    Button("Change") {
+                        draftCourse = selectedRoundCourse
+                        self.selectedRoundCourse = nil
+                        roundCourseFieldFocused = true
+                    }
+                    .buttonStyle(.borderless)
+                }
+            } else {
+                HStack(spacing: 8) {
+                    TextField("Course name or name and city", text: Binding(
+                        get: { draftCourse },
+                        set: { value in
+                            guard draftCourse != value else { return }
+                            courseLookup.reset()
+                            draftCourse = value
+                        }
+                    ))
+                        .textInputAutocapitalization(.words)
+                        .submitLabel(.search)
+                        .focused($roundCourseFieldFocused)
+                        .onSubmit(searchRoundCourse)
+                    Button(action: searchRoundCourse) {
+                        Image(systemName: "magnifyingglass")
+                            .frame(minWidth: 44, minHeight: 44)
+                    }
+                    .buttonStyle(.borderless)
+                    .disabled(courseLookup.isSearching || draftCourse.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .accessibilityLabel("Search by course name")
+                }
+                Button("Find Nearby", systemImage: "location") {
+                    roundCourseFieldFocused = false
+                    courseLookup.findNearbyCourses()
+                }
+                .disabled(courseLookup.isSearching)
+
+                let typedCourse = draftCourse.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !typedCourse.isEmpty {
+                    Button {
+                        chooseRoundCourse(typedCourse)
+                    } label: {
+                        Label("Use entered course", systemImage: "checkmark")
+                    }
+                }
+                if courseLookup.isSearching {
+                    ProgressView("Finding courses…")
+                }
+                if let message = courseLookup.message {
+                    Text(message).font(.footnote).foregroundStyle(Palette.sage)
+                }
+                if !courseLookup.courses.isEmpty {
+                    ForEach(courseLookup.courses, id: \.self) { course in
+                        Button { chooseRoundCourse(course) } label: { Text(verbatim: course) }
+                    }
+                } else if !courseLookup.isSearching {
+                    ForEach(favoriteCourses, id: \.courseKey) { course in
+                        Button {
+                            chooseRoundCourse(course.course)
+                        } label: {
+                            Label(course.course, systemImage: "star.fill")
+                        }
+                    }
+                    let recent = recentCourses.filter {
+                        !favoriteCourseKeys.contains(SightingLocation.courseKey(for: $0))
+                    }
+                    ForEach(recent, id: \.self) { course in
+                        Button {
+                            chooseRoundCourse(course)
+                        } label: {
+                            Label(course, systemImage: "clock")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func searchRoundCourse() {
+        guard !draftCourse.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        roundCourseFieldFocused = false
+        courseLookup.findCourses(named: draftCourse)
+    }
+
+    private func chooseRoundCourse(_ course: String) {
+        roundCourseFieldFocused = false
+        selectedRoundCourse = course
+        draftCourse = course
+        courseLookup.reset()
+    }
+
+    private func saveRoundCourse(_ course: String) {
+        guard let updated = ActiveRound(course: course) else { return }
+        let rememberedHole = updated.courseKey == round?.courseKey ? round?.lastSavedHole : nil
+        setRound(ActiveRound(course: updated.course, lastSavedHole: rememberedHole,
+                             id: round?.id ?? updated.id, startedAt: round?.startedAt ?? updated.startedAt,
+                             scorecard: round?.scorecard ?? RoundScorecard(length: draftRoundLength,
+                                                                          isBackNine: draftBackNine)))
     }
 
     private func scorecardEditor(for active: ActiveRound) -> some View {
@@ -1627,52 +1729,6 @@ private struct FeatherwayBackupDocument: FileDocument {
 
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
         FileWrapper(regularFileWithContents: data)
-    }
-}
-
-private struct CourseSearchSection: View {
-    @Binding var selection: String
-    @ObservedObject var lookup: CourseLookup
-
-    var body: some View {
-        Section {
-            Button {
-                lookup.findCourses(named: selection)
-            } label: {
-                Label("Search by Course Name", systemImage: "magnifyingglass")
-            }
-            .disabled(lookup.isSearching || selection.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-
-            Button {
-                lookup.findNearbyCourses()
-            } label: {
-                Label("Find Nearby Courses", systemImage: "location")
-            }
-            .disabled(lookup.isSearching)
-
-            if lookup.isSearching {
-                ProgressView("Finding courses…")
-            }
-            if let message = lookup.message {
-                Text(message).foregroundStyle(.secondary)
-            }
-            ForEach(lookup.courses, id: \.self) { course in
-                Button {
-                    selection = course
-                } label: {
-                    HStack {
-                        Text(verbatim: course)
-                        Spacer()
-                        if SightingLocation.courseKey(for: selection) == SightingLocation.courseKey(for: course) {
-                            Image(systemName: "checkmark")
-                                .accessibilityLabel("Selected")
-                        }
-                    }
-                }
-            }
-        } footer: {
-            Text("Search Apple Maps using the name above. Add a city to narrow the search, or tap Find Nearby Courses to use your location.")
-        }
     }
 }
 

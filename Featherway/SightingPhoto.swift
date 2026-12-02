@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 struct SightingPhoto: View {
     let url: URL
     let isThumbnail: Bool
+    var allowsZoom = true
     @State private var photo: UIImage?
     @State private var failed = false
 
@@ -13,8 +14,10 @@ struct SightingPhoto: View {
             if let photo {
                 if isThumbnail {
                     Image(uiImage: photo).resizable().scaledToFill()
-                } else {
+                } else if allowsZoom {
                     ZoomablePhoto(image: photo)
+                } else {
+                    Image(uiImage: photo).resizable().scaledToFit()
                 }
             } else if failed {
                 Label("Photo unavailable", systemImage: "photo")
@@ -162,6 +165,7 @@ struct SightingDetailView: View {
     @State private var shareCard: FeatherwayShareCard?
     @State private var preparingCard = false
     @State private var shareFailed = false
+    @State private var showingFullPhoto = false
 
     init(url: URL, initial: SightingDetails, savedBirdNames: [String], onUpdate: @escaping (SightingDetails) -> Void,
          onDelete: @escaping () -> Void,
@@ -180,96 +184,95 @@ struct SightingDetailView: View {
 
     var body: some View {
         NavigationStack {
-            VStack {
-                if let name = details.name {
-                    Button(action: onOpenBirdGallery) {
-                        HStack {
-                            Text(verbatim: name)
-                            Image(systemName: "chevron.right")
-                                .font(.caption)
-                                .accessibilityHidden(true)
-                        }
-                        .frame(minHeight: 44)
-                    }
-                    .font(.system(.title, design: .serif))
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityHint("Opens this bird’s photos in My Birds.")
-                } else {
-                    Text("Your bird photo")
-                        .font(.system(.title, design: .serif))
-                        .accessibilityAddTraits(.isHeader)
-                    Button("Identify Bird", systemImage: "sparkles") {
-                        openEditor(identify: true)
-                    }
-                    .buttonStyle(.bordered)
-                    .disabled(preparingCard)
-                }
-                if let date = details.observedAt ?? SightingFiles.savedAt(for: url) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
                     Button {
-                        onOpenDayHistory(date)
+                        showingFullPhoto = true
                     } label: {
-                        HStack {
-                            Text(date.formatted(date: .long, time: .shortened))
-                            Image(systemName: "chevron.right")
-                                .font(.caption)
-                                .accessibilityHidden(true)
-                        }
-                        .font(.subheadline)
-                        .frame(minHeight: 44)
-                    }
-                    .accessibilityHint("Opens this day in History.")
-                }
-                if let location = details.location {
-                    if !location.courseKey.isEmpty {
-                        Button {
-                            onOpenLocationHistory(location.courseKey, nil)
-                        } label: {
-                            HStack {
-                                Label(location.course, systemImage: "mappin")
-                                Image(systemName: "chevron.right")
-                                    .font(.caption)
-                                    .accessibilityHidden(true)
+                        SightingPhoto(url: url, isThumbnail: false, allowsZoom: false)
+                            .frame(maxWidth: .infinity, minHeight: 160, maxHeight: 280)
+                            .background(HomeView.Palette.stone)
+                            .overlay(alignment: .bottomTrailing) {
+                                Image(systemName: "arrow.up.left.and.arrow.down.right")
+                                    .font(.footnote.weight(.semibold))
+                                    .padding(9)
+                                    .background(HomeView.Palette.ivory, in: .circle)
+                                    .padding(10)
                             }
-                            .frame(minHeight: 44)
-                        }
-                        .accessibilityHint("Opens History filtered to this course.")
+                            .clipShape(.rect(cornerRadius: 16))
                     }
-                    if let hole = location.hole {
-                        Button {
-                            let course = location.courseKey
-                            onOpenLocationHistory(course.isEmpty ? nil : course, hole)
-                        } label: {
-                            HStack {
-                                Label("Hole \(hole)", systemImage: "flag")
-                                Image(systemName: "chevron.right")
-                                    .font(.caption)
-                                    .accessibilityHidden(true)
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Open sighting photo")
+                    .accessibilityHint("Opens the full photo with zoom controls.")
+
+                    detailCard {
+                        if let name = details.name {
+                            detailLink(name, icon: "bird", action: onOpenBirdGallery)
+                                .font(.system(.title2, design: .serif).weight(.medium))
+                                .accessibilityAddTraits(.isHeader)
+                                .accessibilityHint("Opens this bird’s photos in My Birds.")
+                        } else {
+                            Text("Unnamed sighting")
+                                .font(.system(.title2, design: .serif).weight(.medium))
+                                .accessibilityAddTraits(.isHeader)
+                            Button("Identify Bird", systemImage: "sparkles") {
+                                openEditor(identify: true)
                             }
-                            .frame(minHeight: 44)
+                            .buttonStyle(.bordered)
+                            .disabled(preparingCard)
                         }
-                        .accessibilityHint("Opens matching sightings in History.")
+                    }
+
+                    if let location = details.location, !location.displayText.isEmpty {
+                        detailCard {
+                            Text("Course & Hole")
+                                .font(.system(.headline, design: .serif))
+                                .accessibilityAddTraits(.isHeader)
+                            if !location.courseKey.isEmpty {
+                                detailLink(location.course, icon: "mappin") {
+                                    onOpenLocationHistory(location.courseKey, nil)
+                                }
+                                .accessibilityHint("Opens History filtered to this course.")
+                            }
+                            if let hole = location.hole {
+                                detailLink("Hole \(hole)", icon: "flag") {
+                                    onOpenLocationHistory(location.courseKey.isEmpty ? nil : location.courseKey, hole)
+                                }
+                                .accessibilityHint("Opens matching sightings in History.")
+                            }
+                        }
+                    }
+
+                    let date = details.observedAt ?? SightingFiles.savedAt(for: url)
+                    if date != nil || details.notes != nil {
+                        detailCard {
+                            Text("Sighting Details")
+                                .font(.system(.headline, design: .serif))
+                                .accessibilityAddTraits(.isHeader)
+                            if let date {
+                                detailLink(date.formatted(date: .long, time: .shortened), icon: "calendar") {
+                                    onOpenDayHistory(date)
+                                }
+                                .accessibilityHint("Opens this day in History.")
+                            }
+                            if let notes = details.notes {
+                                Divider()
+                                Text("Field notes").font(.subheadline.weight(.semibold))
+                                Text(verbatim: notes)
+                            }
+                        }
                     }
                 }
-                SightingPhoto(url: url, isThumbnail: false)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                if let notes = details.notes {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Field notes").font(.headline)
-                        ScrollView {
-                            Text(verbatim: notes)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                        .frame(maxHeight: 120)
-                        .scrollBounceBehavior(.basedOnSize)
-                    }
-                }
-                Button("Done") { dismiss() }
-                    .buttonStyle(.borderedProminent)
+                .padding(14)
             }
-            .padding()
             .background(HomeView.Palette.ivory)
+            .navigationTitle("Sighting")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Done") { dismiss() }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         preparingCard = true
                         Task { await prepareShareCard() }
@@ -295,6 +298,21 @@ struct SightingDetailView: View {
             }
         }
         .tint(HomeView.Palette.forest)
+        .fullScreenCover(isPresented: $showingFullPhoto) {
+            NavigationStack {
+                SightingPhoto(url: url, isThumbnail: false)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(HomeView.Palette.ivory)
+                    .navigationTitle("Sighting Photo")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Done") { showingFullPhoto = false }
+                        }
+                    }
+            }
+            .tint(HomeView.Palette.forest)
+        }
         .confirmationDialog("Delete this sighting?", isPresented: $confirmingDelete, titleVisibility: .visible) {
             Button("Delete Sighting", role: .destructive) {
                 do {
@@ -392,6 +410,39 @@ struct SightingDetailView: View {
             }
             .tint(HomeView.Palette.forest)
         }
+    }
+
+    private func detailCard<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 6, content: content)
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(HomeView.Palette.stone.opacity(0.30), in: .rect(cornerRadius: 14))
+            .overlay {
+                RoundedRectangle(cornerRadius: 14)
+                    .strokeBorder(HomeView.Palette.sage.opacity(0.24))
+                    .allowsHitTesting(false)
+            }
+    }
+
+    private func detailLink(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack {
+                Label {
+                    Text(verbatim: title)
+                } icon: {
+                    Image(systemName: icon)
+                        .foregroundStyle(HomeView.Palette.copper)
+                        .accessibilityHidden(true)
+                }
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right")
+                    .font(.caption)
+                    .accessibilityHidden(true)
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     @MainActor
