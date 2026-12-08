@@ -13,6 +13,7 @@ The approved design references are in `references/`. The home mockup drives the 
 ## 1.0 release candidate QA
 
 - Install build 60 over the previous build on an iPhone with saved sightings and rounds. Confirm the collection, active round if present, Journal, and preferences open normally.
+- Scroll to the oldest entry in a Journal with more than three rounds. Confirm the entire last row is visible and opens above the tab bar. Repeat in a Course Passport with a long list of entries.
 - On a clean iPhone or iPhone simulator, check first launch and permission denial. In airplane mode, score a Stadium round, save a bird sighting, and reopen the round and the discovery guides.
 - While online, select a course from Apple Maps and save its starting weather. Finish the round, reopen the entry offline, and compare it with a restored copy from Collection Backup.
 - Publish the weather disclosure in the hosted privacy page. Confirm the production privacy and support links, App Store metadata, screenshots, and review notes before submitting.

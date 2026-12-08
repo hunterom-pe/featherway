@@ -116,7 +116,11 @@ struct HomeView: View {
     var body: some View {
         Group {
             if selectedTab == .journal {
-                roundJournal
+                VStack(spacing: 0) {
+                    roundJournal
+                        .frame(maxHeight: .infinity)
+                    bottomBar
+                }
             } else {
                 ScrollView {
                     VStack(spacing: 16) {
@@ -146,14 +150,9 @@ struct HomeView: View {
                 .id(selectedTab)
                 .id(selectedTab == .myBirds ? selectedBirdID : nil)
                 .scrollIndicators(.hidden)
-            }
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: 0) {
-                if let url = justSavedPhoto {
-                    saveConfirmation(url)
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    bottomBar
                 }
-                tabBar
             }
         }
         .background(Palette.ivory.ignoresSafeArea())
@@ -1895,6 +1894,15 @@ struct HomeView: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(name)
             .accessibilityAddTraits(.isImage)
+    }
+
+    private var bottomBar: some View {
+        VStack(spacing: 0) {
+            if let url = justSavedPhoto {
+                saveConfirmation(url)
+            }
+            tabBar
+        }
     }
 
     private var tabBar: some View {
