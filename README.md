@@ -138,3 +138,15 @@ The GitHub remote is configured as `origin`. The approved V0.0.39 checkpoint is 
 ## Bird identification model
 
 Google AIY Vision Birds V1 © Google LLC, Apache-2.0. Featherway bundles the Core ML conversion from [Camstack](https://huggingface.co/camstack/camstack-models/tree/main/animalClassification/bird-classifier) and matches its labels to the [Google Coral common names](https://github.com/google-coral/test_data/blob/master/inat_bird_labels.txt). The model license is bundled as BirdSpeciesLicense.txt. Suggestions are processed on-device and require confirmation.
+
+## Path to 1.0
+
+The field beta is complete and the V0.0.56 splash passed iPhone QA.
+
+1. **Verify course data.** Trial golfdata.io on Papago, Encanto 9, and both TPC Scottsdale layouts. Compare the returned hole count, tee names, pars, and per-hole yardages with the clubs’ cards. Its public Old Course example matches St Andrews Links on the total (6,670 yards, par 72). Arizona coverage still needs a trial account. The 10-request trial is for evaluation. Commercial use and offline caching have separate paid terms, including a one-time purchase option. [Example](https://golfdata.io/) · [St Andrews Links](https://standrews.com/play/courses/old-course) · [Papago scorecard](https://papagogolfcourse.com/scorecard/) · [Pricing](https://golfdata.io/pricing/) · [License](https://golfdata.io/terms/)
+2. **Add optional course scorecards.** After the local checks and provider approval, let the golfer confirm a layout and tee to see hole par and yardage. Apple Maps currently returns names to round setup. Use the selected place to narrow matches and let a typed name work independently. Keep manual scoring available offline and when lookup fails. Existing rounds and backups must still load.
+3. **Add weather and a journal weather snapshot.** When a course location and weather are available, show conditions, temperature, and wind and save the observation time with the round. Reopening a journal entry should show the original snapshot. Weather lookup is optional, including when starting offline or with location access denied.
+4. **Add regional bird discovery.** Surface birds relevant to the selected area while keeping capture and identification usable offline.
+5. **Prepare the release candidate.** Check upgrades from the external beta, backup and restore, offline use, and the combined round, sighting, and journal flow before submitting 1.0.
+
+Recommend GPT-6.2 Astra with High effort for provider selection and GPT-6.2 Sol with Medium effort for the implementation milestones. Revisit the recommendation before starting each milestone.
