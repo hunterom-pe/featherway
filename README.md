@@ -1,4 +1,4 @@
-# Featherway V0.0.57
+# Featherway V0.0.58
 
 Featherway is a native SwiftUI birdwatching app for golfers. On an iPhone running iOS 17 or later, Spot a Bird opens the native still camera. Use Photo opens a preview with optional bird name, golf course and hole number. Save Sighting keeps the photo in Featherway’s private collection on the iPhone. Discard Photo returns home.
 
@@ -11,6 +11,10 @@ Featherway is a native SwiftUI birdwatching app for golfers. On an iPhone runnin
 The approved design references are in `references/`. The home mockup drives the layout, and the Great Blue Heron sighting mockup informs the visual style. The app bundles cropped artwork and a heron mark derived from the home mockup. **Spot a Bird** and **Import photo** sit above the round card. Home shows three example birds until the first save, then previews up to three recent sightings. Round records live in **Journal**, and backup and beta feedback are in **Settings**.
 
 ## QA for this milestone
+
+- With internet access, open Start a Round, search for TPC Scottsdale Stadium by name, and select the Apple Maps result with its city shown. Leave **Save starting weather** on and start. Open Current Round and check the conditions, temperature, wind, station and observation time when available. Finish the round, turn on airplane mode, and open it in Journal. The original reading should still be there. Export and restore a collection containing a completed round to verify its snapshot on a device where that round is missing.
+- Start another round with weather switched off, then try a manually entered course in airplane mode. Both rounds should start, score and save normally. A failed or unavailable station lookup leaves weather blank. If the course changes during a round, the previous course's reading is cleared.
+- Weather uses eligible nearby U.S. National Weather Service observations. The source reading may predate the start of the round and is shown with its observation time. A local SDK check verified Scottsdale's live station response, stale-reading rejection, unit handling, and round persistence. Update the hosted privacy page with the revised `Legal/index.html` before distributing this build.
 
 - In airplane mode, start a round and type **TPC Scottsdale**. Tap **TPC Scottsdale Stadium Course**, choose **Championship**, and start a back-nine round. Open Scorecard and confirm hole 10 shows **Par 4 · 428 yd** and hole 18 shows **Par 4 · 442 yd**. Save a score and reopen the app to check the tee and score are retained. End the round and verify them in Journal.
 - Try **Manual scoring** on Stadium and enter **TPC Scottsdale Champions Course** as a separate round. Scoring should work with plain hole numbers in both cases. Changing an active round to another course should clear the Stadium tee and keep strokes already entered.

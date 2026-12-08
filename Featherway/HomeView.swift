@@ -37,6 +37,10 @@ struct HomeView: View {
     @State private var round = ActiveRound.load()
     @State private var draftCourse = ""
     @State private var selectedRoundCourse: String?
+    @State private var selectedCourseLocation: CLLocation?
+    @State private var recordRoundWeather = true
+    @State private var weatherTask: Task<Void, Never>?
+    @State private var weatherUnavailable = false
     @FocusState private var roundCourseFieldFocused: Bool
 
     @State private var selectedTab = Tab.home
@@ -357,6 +361,8 @@ struct HomeView: View {
     private func openRoundEditor() {
         draftCourse = round?.course ?? ""
         selectedRoundCourse = nil
+        selectedCourseLocation = nil
+        recordRoundWeather = true
         roundNotes = ""
         roundScore = ""
         draftRoundLength = round?.scorecard.length ?? .eighteen
@@ -532,6 +538,13 @@ struct HomeView: View {
                     Text("Select a tee to show par and yardage on the scorecard.")
                 }
             }
+            if selectedCourseLocation != nil {
+                Section {
+                    Toggle("Save starting weather", isOn: $recordRoundWeather)
+                } footer: {
+                    Text("Uses the selected course’s approximate location to look up nearby U.S. weather.")
+                }
+            }
             Section("Round length") {
                 Picker("Round length", selection: $draftRoundLength) {
                     Text("9 holes").tag(RoundLength.nine)
@@ -580,6 +593,16 @@ struct HomeView: View {
                         .foregroundStyle(Palette.sage)
                     Divider()
                     RoundScoreSummary(scorecard: active.scorecard)
+                    if let weather = active.weather {
+                        Divider()
+                        RoundWeatherDetails(weather: weather)
+                    } else if weatherTask != nil {
+                        ProgressView("Checking starting weather…")
+                    } else if weatherUnavailable {
+                        Text("Starting weather unavailable")
+                            .font(.footnote)
+                            .foregroundStyle(Palette.sage)
+                    }
                 }
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -666,6 +689,7 @@ struct HomeView: View {
                     Button("Change") {
                         draftCourse = selectedRoundCourse
                         self.selectedRoundCourse = nil
+                        selectedCourseLocation = nil
                         roundCourseFieldFocused = true
                     }
                     .buttonStyle(.borderless)
@@ -717,8 +741,17 @@ struct HomeView: View {
                     Text(message).font(.footnote).foregroundStyle(Palette.sage)
                 }
                 if !courseLookup.courses.isEmpty {
-                    ForEach(courseLookup.courses, id: \.self) { course in
-                        Button { chooseRoundCourse(course) } label: { Text(verbatim: course) }
+                    ForEach(courseLookup.courses) { course in
+                        Button { chooseRoundCourse(course.name, location: course.location) } label: {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(verbatim: course.name)
+                                if !course.area.isEmpty {
+                                    Text(verbatim: course.area)
+                                        .font(.footnote)
+                                        .foregroundStyle(Palette.sage)
+                                }
+                            }
+                        }
                     }
                 } else if !courseLookup.isSearching {
                     ForEach(favoriteCourses, id: \.courseKey) { course in
@@ -749,9 +782,10 @@ struct HomeView: View {
         courseLookup.findCourses(named: draftCourse)
     }
 
-    private func chooseRoundCourse(_ course: String) {
+    private func chooseRoundCourse(_ course: String, location: CLLocation? = nil) {
         roundCourseFieldFocused = false
         selectedRoundCourse = course
+        selectedCourseLocation = location
         draftCourse = course
         courseLookup.reset()
     }
@@ -768,9 +802,14 @@ struct HomeView: View {
             let teeID = availableCourseScorecard?.tees.first { $0.id == draftTeeID }?.id
             scorecard = RoundScorecard(length: draftRoundLength, isBackNine: draftBackNine, teeID: teeID)
         }
-        setRound(ActiveRound(course: updated.course, lastSavedHole: sameCourse ? round?.lastSavedHole : nil,
-                             id: round?.id ?? updated.id, startedAt: round?.startedAt ?? updated.startedAt,
-                             scorecard: scorecard))
+        let isNew = round == nil
+        guard let saved = ActiveRound(course: updated.course, lastSavedHole: sameCourse ? round?.lastSavedHole : nil,
+                                      id: round?.id ?? updated.id, startedAt: round?.startedAt ?? updated.startedAt,
+                                      scorecard: scorecard, weather: sameCourse ? round?.weather : nil) else { return }
+        setRound(saved)
+        if isNew, recordRoundWeather, let selectedCourseLocation {
+            fetchRoundWeather(for: saved, at: selectedCourseLocation)
+        }
     }
 
     private func scorecardEditor(for active: ActiveRound) -> some View {
@@ -782,7 +821,27 @@ struct HomeView: View {
         }
     }
 
+    private func fetchRoundWeather(for active: ActiveRound, at location: CLLocation) {
+        weatherTask = Task {
+            let snapshot = try? await RoundWeatherService.snapshot(at: location)
+            guard !Task.isCancelled, var current = round,
+                  current.id == active.id, current.courseKey == active.courseKey else { return }
+            weatherTask = nil
+            weatherUnavailable = snapshot == nil
+            if let snapshot {
+                current.weather = snapshot
+                ActiveRound.store(current)
+                round = current
+            }
+        }
+    }
+
     private func setRound(_ updated: ActiveRound?) {
+        if updated?.id != round?.id || updated?.courseKey != round?.courseKey {
+            weatherTask?.cancel()
+            weatherTask = nil
+            weatherUnavailable = false
+        }
         ActiveRound.store(updated)
         round = updated
         showingRound = false
@@ -826,7 +885,8 @@ struct HomeView: View {
         .background(Palette.ivory)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             roundActionBar("Save Round", disabled: invalidTotal) {
-                let entry = CompletedRound(active, notes: roundNotes, totalScore: Int(roundScore))
+                guard let current = round, current.id == active.id else { return }
+                let entry = CompletedRound(current, notes: roundNotes, totalScore: Int(roundScore))
                 do {
                     try SightingFiles.local.saveRound(entry)
                     loadRounds()
@@ -1113,6 +1173,11 @@ struct HomeView: View {
                           systemImage: "square.and.arrow.up")
                 }
                 .disabled(preparingRoundRecap)
+            }
+            if let weather = entry.weather {
+                Section("Starting Weather") {
+                    RoundWeatherDetails(weather: weather)
+                }
             }
             Section("Sightings") {
                 if loadFailed {
@@ -1874,6 +1939,30 @@ private extension RoundScorecard {
     }
 }
 
+private struct RoundWeatherDetails: View {
+    let weather: RoundWeather
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let condition = weather.condition {
+                Label(condition, systemImage: "cloud.sun")
+            }
+            if let temperature = weather.temperatureCelsius {
+                LabeledContent("Temperature", value: Measurement(value: temperature, unit: UnitTemperature.celsius)
+                    .formatted(.measurement(width: .abbreviated, usage: .weather, numberFormatStyle: .number.precision(.fractionLength(0)))))
+            }
+            if let wind = weather.windKilometersPerHour {
+                LabeledContent("Wind", value: Measurement(value: wind, unit: UnitSpeed.kilometersPerHour)
+                    .formatted(.measurement(width: .abbreviated, usage: .general, numberFormatStyle: .number.precision(.fractionLength(0)))))
+            }
+            Text("Observed \(weather.observedAt.formatted(date: .abbreviated, time: .shortened)) · NWS \(weather.station)")
+                .font(.footnote)
+                .foregroundStyle(HomeView.Palette.sage)
+        }
+        .font(.subheadline)
+    }
+}
+
 private struct RoundScoreSummary: View {
     let scorecard: RoundScorecard
 
@@ -2079,7 +2168,14 @@ private struct FeatherwayBackupDocument: FileDocument {
 
 @MainActor
 private final class CourseLookup: NSObject, ObservableObject, @preconcurrency CLLocationManagerDelegate {
-    @Published private(set) var courses: [String] = []
+    struct Result: Identifiable {
+        let id = UUID()
+        let name: String
+        let area: String
+        let location: CLLocation?
+    }
+
+    @Published private(set) var courses: [Result] = []
     @Published private(set) var isSearching = false
     @Published private(set) var message: String?
 
@@ -2233,12 +2329,20 @@ private final class CourseLookup: NSObject, ObservableObject, @preconcurrency CL
         } else {
             items = response.mapItems
         }
-        showResults(items.compactMap { $0.name?.trimmingCharacters(in: .whitespacesAndNewlines) })
+        var seen = Set<String>()
+        let results = items.compactMap { item -> Result? in
+            guard let name = item.name?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return nil }
+            let place = item.placemark
+            let area = [place.locality, place.administrativeArea].compactMap { $0 }.joined(separator: ", ")
+            let key = SightingLocation.courseKey(for: name + "|" + area)
+            guard seen.insert(key).inserted else { return nil }
+            return Result(name: name, area: area, location: place.location)
+        }
+        showResults(Array(results.prefix(8)))
     }
 
-    private func showResults(_ names: [String]) {
-        var seen = Set<String>()
-        courses = Array(names.filter { !$0.isEmpty && seen.insert(SightingLocation.courseKey(for: $0)).inserted }.prefix(8))
+    private func showResults(_ results: [Result]) {
+        courses = results
         finish(message: courses.isEmpty ? "No courses found. Try another search or enter the course name." : nil)
     }
 
