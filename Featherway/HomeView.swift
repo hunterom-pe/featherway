@@ -76,6 +76,7 @@ struct HomeView: View {
 
     @State private var sightings: [URL] = []
     @State private var selectedBirdID: String?
+    @State private var showingBirdDiscovery = false
     @State private var historySearch = ""
     @State private var historyOldestFirst = false
     @State private var historyDay: Date?
@@ -199,6 +200,12 @@ struct HomeView: View {
                 sightings.insert(url, at: 0)
                 justSavedPhoto = url
                 if loadFailed { loadSightings() }
+            }
+        }
+        .sheet(isPresented: $showingBirdDiscovery) {
+            let groups = loadFailed ? [] : BirdGroup.groups(for: sightings, details: detailsByURL)
+            BirdDiscoveryView(groups: groups) { id in
+                selectedBirdID = id
             }
         }
         .sheet(isPresented: $showingFeedback) {
@@ -1313,6 +1320,23 @@ struct HomeView: View {
             Text("My Birds")
                 .font(.system(.largeTitle, design: .serif))
                 .accessibilityAddTraits(.isHeader)
+            Button {
+                showingBirdDiscovery = true
+            } label: {
+                HStack {
+                    Label("Discover Birds", systemImage: "binoculars")
+                        .font(.system(.headline, design: .serif))
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .accessibilityHidden(true)
+                }
+                .padding(.horizontal, 12)
+                .frame(minHeight: 48)
+                .contentShape(Rectangle())
+                .background(Palette.stone.opacity(0.48), in: .rect(cornerRadius: 12))
+            }
+            .buttonStyle(.plain)
             if loadFailed {
                 Button("Couldn’t load sightings. Try again") { loadSightings() }
             } else if sightings.isEmpty {
