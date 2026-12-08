@@ -1,4 +1,4 @@
-# Featherway V0.0.59
+# Featherway 1.0 Release Candidate
 
 Featherway is a native SwiftUI birdwatching app for golfers. On an iPhone running iOS 17 or later, Spot a Bird opens the native still camera. Use Photo opens a preview with optional bird name, golf course and hole number. Save Sighting keeps the photo in Featherway’s private collection on the iPhone. Discard Photo returns home.
 
@@ -10,7 +10,15 @@ Featherway is a native SwiftUI birdwatching app for golfers. On an iPhone runnin
 
 The approved design references are in `references/`. The home mockup drives the layout, and the Great Blue Heron sighting mockup informs the visual style. The app bundles cropped artwork and a heron mark derived from the home mockup. **Spot a Bird** and **Import photo** sit above the round card. Home shows three example birds until the first save, then previews up to three recent sightings. Round records live in **Journal**, and backup and beta feedback are in **Settings**.
 
-## QA for this milestone
+## 1.0 release candidate QA
+
+- Install build 60 over the previous build on an iPhone with saved sightings and rounds. Confirm the collection, active round if present, Journal, and preferences open normally.
+- On a clean iPhone or iPhone simulator, check first launch and permission denial. In airplane mode, score a Stadium round, save a bird sighting, and reopen the round and the discovery guides.
+- While online, select a course from Apple Maps and save its starting weather. Finish the round, reopen the entry offline, and compare it with a restored copy from Collection Backup.
+- Publish the weather disclosure in the hosted privacy page. Confirm the production privacy and support links, App Store metadata, screenshots, and review notes before submitting.
+- Build 60 includes the privacy manifest for local preferences and active-round storage. The compatible legacy/current collection backup round-trip passed, including duplicate imports, linked photos, tee selection, and saved weather.
+
+## Previous milestone QA
 
 - In airplane mode, open **My Birds → Discover Birds**. Central Arizona is the initial guide. Check the field marks and the American Wigeon winter entry. Switch to Puget Sound and Central Florida and check that the list and winter entry change. Reopen the app to verify that the last region is remembered.
 - If you already have a Great Blue Heron sighting, open the Central Arizona or Puget Sound guide and tap **View in My Birds** under that bird. Confirm it opens your existing gallery. The guide is available with an empty collection.
