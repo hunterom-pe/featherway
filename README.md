@@ -1,4 +1,4 @@
-# Featherway V0.0.56
+# Featherway V0.0.57
 
 Featherway is a native SwiftUI birdwatching app for golfers. On an iPhone running iOS 17 or later, Spot a Bird opens the native still camera. Use Photo opens a preview with optional bird name, golf course and hole number. Save Sighting keeps the photo in Featherway’s private collection on the iPhone. Discard Photo returns home.
 
@@ -11,6 +11,10 @@ Featherway is a native SwiftUI birdwatching app for golfers. On an iPhone runnin
 The approved design references are in `references/`. The home mockup drives the layout, and the Great Blue Heron sighting mockup informs the visual style. The app bundles cropped artwork and a heron mark derived from the home mockup. **Spot a Bird** and **Import photo** sit above the round card. Home shows three example birds until the first save, then previews up to three recent sightings. Round records live in **Journal**, and backup and beta feedback are in **Settings**.
 
 ## QA for this milestone
+
+- In airplane mode, start a round and type **TPC Scottsdale**. Tap **TPC Scottsdale Stadium Course**, choose **Championship**, and start a back-nine round. Open Scorecard and confirm hole 10 shows **Par 4 · 428 yd** and hole 18 shows **Par 4 · 442 yd**. Save a score and reopen the app to check the tee and score are retained. End the round and verify them in Journal.
+- Try **Manual scoring** on Stadium and enter **TPC Scottsdale Champions Course** as a separate round. Scoring should work with plain hole numbers in both cases. Changing an active round to another course should clear the Stadium tee and keep strokes already entered.
+- The stadium catalog is bundled as `Featherway/CourseScorecards.json`. Scorecards with tee details give source credit, link to the Open Database License, and can share the bundled data. Keep shipped tee IDs resolvable for saved rounds when updating the catalog.
 
 - Fully close Featherway and reopen it. Check the green launch screen and centered ivory logo and name, then open Spot a Bird. Switch away and back and confirm the intro does not replay.
 

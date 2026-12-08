@@ -39,13 +39,50 @@ enum RoundLength: Int, CaseIterable, Codable {
     case eighteen = 18
 }
 
+struct CourseScorecard: Decodable {
+    struct Tee: Decodable, Identifiable {
+        let id: String
+        let name: String
+        let yards: [Int]
+    }
+
+    let courseName: String
+    let aliases: [String]
+    let pars: [Int]
+    let tees: [Tee]
+
+    static var resourceURL: URL? {
+        Bundle.main.url(forResource: "CourseScorecards", withExtension: "json")
+    }
+
+    static let stadium: CourseScorecard? = {
+        guard let resourceURL, let data = try? Data(contentsOf: resourceURL),
+              let card = try? JSONDecoder().decode(Self.self, from: data),
+              card.pars.count == 18, card.tees.allSatisfy({ $0.yards.count == card.pars.count })
+        else { return nil }
+        return card
+    }()
+
+    func matches(_ course: String) -> Bool {
+        let key = Self.matchKey(course)
+        return ([courseName] + aliases).contains { Self.matchKey($0) == key }
+    }
+
+    static func matchKey(_ course: String) -> String {
+        course.lowercased().split { !$0.isLetter && !$0.isNumber }.joined(separator: " ")
+    }
+}
+
 struct RoundScorecard: Codable {
     let length: RoundLength
     let scores: [Int: Int]
     private let backNine: Bool?
+    let teeID: String?
 
-    init(length: RoundLength = .eighteen, isBackNine: Bool = false, scores: [Int: Int] = [:]) {
+    init(length: RoundLength = .eighteen, isBackNine: Bool = false, scores: [Int: Int] = [:],
+         teeID: String? = nil) {
         self.length = length
+        self.teeID = teeID
         backNine = length == .nine && isBackNine ? true : nil
         let holes = backNine == true ? 10...18 : 1...length.rawValue
         self.scores = scores.filter { holes.contains($0.key) && Self.validStrokes.contains($0.value) }
@@ -55,6 +92,15 @@ struct RoundScorecard: Codable {
 
     var holes: ClosedRange<Int> {
         isBackNine ? 10...18 : 1...length.rawValue
+    }
+
+    var tee: CourseScorecard.Tee? {
+        CourseScorecard.stadium?.tees.first { $0.id == teeID }
+    }
+
+    func holeDetails(_ hole: Int) -> (par: Int, yards: Int)? {
+        guard holes.contains(hole), let tee, let card = CourseScorecard.stadium else { return nil }
+        return (card.pars[hole - 1], tee.yards[hole - 1])
     }
 
     static let validStrokes = 1...99
@@ -107,7 +153,7 @@ struct ActiveRound {
                                 id: id ?? UUID(), startedAt: values["startedAt"] as? Date ?? .now,
                                 scorecard: RoundScorecard(length: length,
                                                           isBackNine: values["backNine"] as? Bool ?? false,
-                                                          scores: scores))
+                                                          scores: scores, teeID: values["teeID"] as? String))
         if id == nil { store(round, in: defaults) }
         return round
     }
@@ -118,6 +164,7 @@ struct ActiveRound {
             values["lastSavedHole"] = round.lastSavedHole
             values["roundLength"] = round.scorecard.length.rawValue
             values["backNine"] = round.scorecard.isBackNine
+            values["teeID"] = round.scorecard.teeID
             values["holeScores"] = Dictionary(uniqueKeysWithValues: round.scorecard.scores.map { (String($0.key), $0.value) })
             defaults.set(values, forKey: "activeRound")
         } else {

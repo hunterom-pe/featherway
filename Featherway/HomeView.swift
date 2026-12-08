@@ -27,6 +27,7 @@ struct HomeView: View {
     @State private var roundScore = ""
     @State private var draftRoundLength = RoundLength.eighteen
     @State private var draftBackNine = false
+    @State private var draftTeeID: String?
     @State private var roundSaveFailed = false
     @State private var journalLoadFailed = false
     @State private var completedRounds: [CompletedRound] = []
@@ -360,6 +361,7 @@ struct HomeView: View {
         roundScore = ""
         draftRoundLength = round?.scorecard.length ?? .eighteen
         draftBackNine = round?.scorecard.isBackNine ?? false
+        draftTeeID = nil
         showingRound = true
     }
 
@@ -508,9 +510,28 @@ struct HomeView: View {
         .tint(Palette.forest)
     }
 
+    private var roundCourseName: String { selectedRoundCourse ?? draftCourse }
+
+    private var availableCourseScorecard: CourseScorecard? {
+        guard let card = CourseScorecard.stadium, card.matches(roundCourseName) else { return nil }
+        return card
+    }
+
     private var roundSetup: some View {
         Form {
             roundCourseSection
+            if let card = availableCourseScorecard {
+                Section {
+                    Picker("Tees", selection: $draftTeeID) {
+                        Text("Manual scoring").tag(nil as String?)
+                        ForEach(card.tees) { tee in
+                            Text(verbatim: tee.name).tag(Optional(tee.id))
+                        }
+                    }
+                } footer: {
+                    Text("Select a tee to show par and yardage on the scorecard.")
+                }
+            }
             Section("Round length") {
                 Picker("Round length", selection: $draftRoundLength) {
                     Text("9 holes").tag(RoundLength.nine)
@@ -527,12 +548,15 @@ struct HomeView: View {
                 }
             }
         }
+        .onChange(of: availableCourseScorecard?.courseName) {
+            draftTeeID = nil
+        }
         .scrollContentBackground(.hidden)
         .scrollDismissesKeyboard(.interactively)
         .background(Palette.ivory)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            roundActionBar("Start Round", disabled: ActiveRound(course: selectedRoundCourse ?? draftCourse) == nil) {
-                saveRoundCourse(selectedRoundCourse ?? draftCourse)
+            roundActionBar("Start Round", disabled: ActiveRound(course: roundCourseName) == nil) {
+                saveRoundCourse(roundCourseName)
             }
         }
         .navigationTitle("Start a Round")
@@ -682,6 +706,10 @@ struct HomeView: View {
                         Label("Use entered course", systemImage: "checkmark")
                     }
                 }
+                if let card = CourseScorecard.stadium,
+                   CourseScorecard.matchKey(typedCourse) == "tpc scottsdale" {
+                    Button(card.courseName) { chooseRoundCourse(card.courseName) }
+                }
                 if courseLookup.isSearching {
                     ProgressView("Finding courses…")
                 }
@@ -730,11 +758,19 @@ struct HomeView: View {
 
     private func saveRoundCourse(_ course: String) {
         guard let updated = ActiveRound(course: course) else { return }
-        let rememberedHole = updated.courseKey == round?.courseKey ? round?.lastSavedHole : nil
-        setRound(ActiveRound(course: updated.course, lastSavedHole: rememberedHole,
+        let sameCourse = updated.courseKey == round?.courseKey
+        let scorecard: RoundScorecard
+        if let previous = round?.scorecard {
+            let matchesCatalog = CourseScorecard.stadium?.matches(updated.course) == true
+            scorecard = RoundScorecard(length: previous.length, isBackNine: previous.isBackNine,
+                                       scores: previous.scores, teeID: matchesCatalog ? previous.teeID : nil)
+        } else {
+            let teeID = availableCourseScorecard?.tees.first { $0.id == draftTeeID }?.id
+            scorecard = RoundScorecard(length: draftRoundLength, isBackNine: draftBackNine, teeID: teeID)
+        }
+        setRound(ActiveRound(course: updated.course, lastSavedHole: sameCourse ? round?.lastSavedHole : nil,
                              id: round?.id ?? updated.id, startedAt: round?.startedAt ?? updated.startedAt,
-                             scorecard: round?.scorecard ?? RoundScorecard(length: draftRoundLength,
-                                                                          isBackNine: draftBackNine)))
+                             scorecard: scorecard))
     }
 
     private func scorecardEditor(for active: ActiveRound) -> some View {
@@ -1087,17 +1123,27 @@ struct HomeView: View {
                 }
                 journalSightings(photos)
             }
-            if let scorecard = entry.scorecard, !scorecard.scores.isEmpty {
+            if let scorecard = entry.scorecard, scorecard.tee != nil || !scorecard.scores.isEmpty {
                 Section {
+                    if let tee = scorecard.tee {
+                        LabeledContent("Tees", value: tee.name)
+                    }
                     ForEach(scorecard.scores.keys.sorted(), id: \.self) { hole in
                         if let strokes = scorecard.scores[hole] {
-                            LabeledContent("Hole \(hole)", value: strokes.formatted())
+                            LabeledContent {
+                                Text(strokes.formatted())
+                            } label: {
+                                ScorecardHoleLabel(hole: hole, scorecard: scorecard)
+                            }
                         }
                     }
                 } header: {
                     Text("Scorecard")
                 } footer: {
                     Text(scorecard.roundLabel)
+                    if scorecard.tee != nil {
+                        ScorecardDataCredit()
+                    }
                 }
             }
             if let notes = entry.notes {
@@ -1845,6 +1891,36 @@ private struct RoundScoreSummary: View {
     }
 }
 
+private struct ScorecardHoleLabel: View {
+    let hole: Int
+    let scorecard: RoundScorecard
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text("Hole \(hole)")
+            if let details = scorecard.holeDetails(hole) {
+                Text("Par \(details.par) · \(details.yards) yd")
+                    .font(.footnote)
+                    .foregroundStyle(HomeView.Palette.sage)
+            }
+        }
+    }
+}
+
+private struct ScorecardDataCredit: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Link("© OpenStreetMap contributors (ODbL 1.0) via OpenGolfAPI",
+                 destination: URL(string: "https://opengolfapi.org/attribution")!)
+            Link("Open Database License",
+                 destination: URL(string: "https://opendatacommons.org/licenses/odbl/1-0/")!)
+            if let data = CourseScorecard.resourceURL {
+                ShareLink(item: data) { Text("Share scorecard source data") }
+            }
+        }
+    }
+}
+
 private struct RoundScorecardEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State private var entries: [Int: String]
@@ -1859,12 +1935,13 @@ private struct RoundScorecardEditor: View {
 
     var body: some View {
         let scores = entries.compactMapValues { Int($0) }
-        let scorecard = RoundScorecard(length: original.length, isBackNine: original.isBackNine, scores: scores)
+        let scorecard = RoundScorecard(length: original.length, isBackNine: original.isBackNine,
+                                       scores: scores, teeID: original.teeID)
         let hasInvalidScore = scorecard.scores.count != entries.values.filter { !$0.isEmpty }.count
         Form {
             Section {
                 ForEach(scorecard.holes, id: \.self) { hole in
-                    LabeledContent("Hole \(hole)") {
+                    LabeledContent {
                         TextField("—", text: Binding(
                             get: { entries[hole] ?? "" },
                             set: { entries[hole] = $0 }
@@ -1875,10 +1952,15 @@ private struct RoundScorecardEditor: View {
                         .frame(minWidth: 64, idealWidth: 72, maxWidth: 100, minHeight: 44)
                         .background(HomeView.Palette.stone.opacity(0.45), in: .rect(cornerRadius: 8))
                         .accessibilityLabel("Strokes on hole \(hole)")
+                    } label: {
+                        ScorecardHoleLabel(hole: hole, scorecard: scorecard)
                     }
                 }
             } footer: {
                 Text("Leave any hole blank to skip it.")
+                if scorecard.tee != nil {
+                    ScorecardDataCredit()
+                }
             }
         }
         .scrollContentBackground(.hidden)
@@ -1888,6 +1970,10 @@ private struct RoundScorecardEditor: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text(scorecard.roundLabel)
                     .font(.system(.headline, design: .serif))
+                if let tee = scorecard.tee {
+                    LabeledContent("Tees", value: tee.name)
+                        .font(.subheadline)
+                }
                 RoundScoreSummary(scorecard: scorecard)
                 if hasInvalidScore {
                     Text("Enter 1–99 strokes or leave the hole blank.")

@@ -18,6 +18,7 @@
 		A1EE91B1803F4611969C0991 /* BirdCaptureView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44F006C9677245C59540C75B /* BirdCaptureView.swift */; };
 		F292C826ADEAD9CBD59F3542 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F2F880B85C133310C48B8B2 /* HomeView.swift */; };
 		BB0011100000000000000006 /* Legal in Resources */ = {isa = PBXBuildFile; fileRef = BB0011100000000000000005 /* Legal */; };
+		BB0011100000000000000008 /* CourseScorecards.json in Resources */ = {isa = PBXBuildFile; fileRef = BB0011100000000000000007 /* CourseScorecards.json */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -33,6 +34,7 @@
 		6F2F880B85C133310C48B8B2 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		7852ED3DD0E5E40D014494BD /* Featherway.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Featherway.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		BB0011100000000000000005 /* Legal */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Legal; sourceTree = SOURCE_ROOT; };
+		BB0011100000000000000007 /* CourseScorecards.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = CourseScorecards.json; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -61,6 +63,7 @@
 				AA1400000000000000000001 /* FeatherwayBirdSpecies.mlpackage */,
 				AA1400000000000000000002 /* BirdSpeciesLabels.json */,
 				AA1400000000000000000003 /* BirdSpeciesLicense.txt */,
+				BB0011100000000000000007 /* CourseScorecards.json */,
 				31EFDBAA07436F53B01F8383 /* FeatherwayApp.swift */,
 				BB0011100000000000000002 /* SightingFiles.swift */,
 				BB0011100000000000000004 /* SightingPhoto.swift */,
@@ -130,6 +133,7 @@
 				AA1500000000000000000002 /* BirdSpeciesLabels.json in Resources */,
 				AA1500000000000000000003 /* BirdSpeciesLicense.txt in Resources */,
 				BB0011100000000000000006 /* Legal in Resources */,
+				BB0011100000000000000008 /* CourseScorecards.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -277,7 +281,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 56;
+				CURRENT_PROJECT_VERSION = 57;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Featherway;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Featherway uses the camera to take a bird photo for you to review.";
@@ -290,7 +294,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.0.56;
+				MARKETING_VERSION = 0.0.57;
 				PRODUCT_BUNDLE_IDENTIFIER = com.huntermade.featherway;
 				SDKROOT = iphoneos;
 				SUPPORTS_MACCATALYST = NO;
@@ -305,7 +309,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 56;
+				CURRENT_PROJECT_VERSION = 57;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Featherway;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Featherway uses the camera to take a bird photo for you to review.";
@@ -318,7 +322,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.0.56;
+				MARKETING_VERSION = 0.0.57;
 				PRODUCT_BUNDLE_IDENTIFIER = com.huntermade.featherway;
 				SDKROOT = iphoneos;
 				SUPPORTS_MACCATALYST = NO;
