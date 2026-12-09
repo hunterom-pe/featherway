@@ -16,7 +16,7 @@ private struct FeatherwayRootView: View {
 
     var body: some View {
         ZStack {
-            HomeView(coursePhoto: .currentLaunch)
+            HomeView(coursePhoto: HomeCoursePhoto.currentLaunch)
                 .allowsHitTesting(!showingIntro)
                 .accessibilityHidden(showingIntro)
 
@@ -53,7 +53,7 @@ private struct FeatherwayRootView: View {
 }
 
 
-struct HomeCoursePhoto: Identifiable {
+struct HomePhoto: Identifiable {
     let id: String
     let title: String
     let credit: String
@@ -65,24 +65,27 @@ struct HomeCoursePhoto: Identifiable {
         URL(string: "https://commons.wikimedia.org/wiki/")!.appending(path: "File:" + sourceFile)
     }
 
+}
+
+enum HomeCoursePhoto {
     static let catalog = [
-        HomeCoursePhoto(id: "HomeMcCormickRanch", title: "McCormick Ranch Golf Club",
+        HomePhoto(id: "HomeMcCormickRanch", title: "McCormick Ranch Golf Club",
                         credit: "Hunter Trick (TrickHunter)",
                         sourceFile: "231203-5_McCormick_Ranch_Golf_Club_course_and_lake.jpg",
                         licenseName: "CC BY-SA 4.0", licenseURL: URL(string: "https://creativecommons.org/licenses/by-sa/4.0/")!),
-        HomeCoursePhoto(id: "HomeChambersBay", title: "Chambers Bay",
+        HomePhoto(id: "HomeChambersBay", title: "Chambers Bay",
                         credit: "Atomic Taco",
                         sourceFile: "Chambers_Bay_Golf_Course_(17998751820).jpg",
                         licenseName: "CC BY-SA 2.0", licenseURL: URL(string: "https://creativecommons.org/licenses/by-sa/2.0/")!),
-        HomeCoursePhoto(id: "HomeBanffSprings", title: "Banff Springs Golf Course",
+        HomePhoto(id: "HomeBanffSprings", title: "Banff Springs Golf Course",
                         credit: "Thank you for visiting my page (Flickr)",
                         sourceFile: "View_down_Banff_springs_golf_course_Alberta_(9531666433).jpg",
                         licenseName: "CC BY 2.0", licenseURL: URL(string: "https://creativecommons.org/licenses/by/2.0/")!),
-        HomeCoursePhoto(id: "HomeStAndrews", title: "St Andrews",
+        HomePhoto(id: "HomeStAndrews", title: "St Andrews",
                         credit: "Mike Norton",
                         sourceFile: "St._Andrews_Golf_Course.jpg",
                         licenseName: "CC BY 2.0", licenseURL: URL(string: "https://creativecommons.org/licenses/by/2.0/")!),
-        HomeCoursePhoto(id: "HomePebbleBeach", title: "Pebble Beach Golf Links",
+        HomePhoto(id: "HomePebbleBeach", title: "Pebble Beach Golf Links",
                         credit: "Dudesleeper at English Wikipedia",
                         sourceFile: "18th_hole_at_Pebble_Beach,_Dudesleeper.jpg",
                         licenseName: "CC BY 2.5", licenseURL: URL(string: "https://creativecommons.org/licenses/by/2.5/")!)
@@ -91,7 +94,7 @@ struct HomeCoursePhoto: Identifiable {
     // Lazy process-wide selection keeps relaunch behavior independent of SwiftUI view updates.
     static let currentLaunch = advance(in: .standard)
 
-    static func advance(in defaults: UserDefaults) -> HomeCoursePhoto {
+    static func advance(in defaults: UserDefaults) -> HomePhoto {
         let key = "lastHomeCoursePhoto"
         let lastIndex = catalog.firstIndex { $0.id == defaults.string(forKey: key) }
         let photo = catalog[((lastIndex ?? -1) + 1) % catalog.count]
@@ -100,10 +103,10 @@ struct HomeCoursePhoto: Identifiable {
     }
 }
 
-struct HomeCoursePhotoCredits: View {
+struct HomePhotoCredits: View {
     var body: some View {
         List {
-            ForEach(HomeCoursePhoto.catalog) { photo in
+            ForEach(HomeCoursePhoto.catalog + StarterBird.catalog.map(\.photo)) { photo in
                 Section {
                     Text(verbatim: photo.credit)
                     Link((photo.sourceFile as NSString).deletingPathExtension.replacingOccurrences(of: "_", with: " "),
@@ -113,13 +116,13 @@ struct HomeCoursePhotoCredits: View {
                     Text(verbatim: photo.title)
                 }
             }
-            Text("The photos are resized as needed and cropped to fit the Home banner.")
+            Text("The photos are resized as needed and cropped to fit the Home banner and bird tiles.")
                 .font(.footnote)
                 .foregroundStyle(HomeView.Palette.sage)
         }
         .scrollContentBackground(.hidden)
         .background(HomeView.Palette.ivory)
-        .navigationTitle("Course Photo Credits")
+        .navigationTitle("Photo Credits")
         .navigationBarTitleDisplayMode(.inline)
     }
 }

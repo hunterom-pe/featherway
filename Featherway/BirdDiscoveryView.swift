@@ -154,17 +154,63 @@ struct GuideBird: Identifiable {
     }
 }
 
+struct StarterBird: Identifiable {
+    let photo: HomePhoto
+    let habitat: LocalizedStringKey
+    let fieldMark: String
+
+    var id: String { photo.id }
+
+    static let catalog = [
+        StarterBird(
+            photo: HomePhoto(id: "GuideGreatBlueHeron", title: "Great Blue Heron", credit: "Jeff Kubina",
+                             sourceFile: "Great_Blue_Heron.jpg", licenseName: "CC BY-SA 2.0",
+                             licenseURL: URL(string: "https://creativecommons.org/licenses/by-sa/2.0/")!),
+            habitat: "Pond edges",
+            fieldMark: "Scan shallow water for a tall gray-blue bird standing still, with a long neck and pointed bill."
+        ),
+        StarterBird(
+            photo: HomePhoto(id: "GuideGambelsQuail", title: "Gambel’s Quail", credit: "Kevin Bondelli",
+                             sourceFile: "Male_Gambel's_Quail_in_Mesa,_Arizona.jpg", licenseName: "CC BY-SA 3.0",
+                             licenseURL: URL(string: "https://creativecommons.org/licenses/by-sa/3.0/")!),
+            habitat: "Desert shrubs",
+            fieldMark: "Watch the edges of desert landscaping for groups with curled head plumes. Males have a black face edged in white."
+        ),
+        StarterBird(
+            photo: HomePhoto(id: "GuideRedTailedHawk", title: "Red-tailed Hawk", credit: "Mike Budd / U.S. Fish and Wildlife Service",
+                             sourceFile: "Red-tailed_hawk_perched_in_a_tree_(51157722583).jpg", licenseName: "Public domain (U.S.)",
+                             licenseURL: URL(string: "https://creativecommons.org/publicdomain/mark/1.0/")!),
+            habitat: "Tall perches",
+            fieldMark: "Scan trees and poles near open ground. Adults often have a rusty tail, while young birds can have a banded brown tail."
+        )
+    ]
+}
+
 struct BirdDiscoveryView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("birdGuideRegion") private var region = BirdGuideRegion.centralArizona
     @State private var season = BirdGuideSeason.current
 
     let groups: [BirdGroup]
+    var featuredBird: StarterBird? = nil
     let openGallery: (String) -> Void
 
     var body: some View {
         NavigationStack {
             List {
+                if let featuredBird {
+                    Section {
+                        Image(featuredBird.photo.id)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(maxWidth: .infinity, maxHeight: 240)
+                            .accessibilityLabel(featuredBird.photo.title)
+                        Text(verbatim: featuredBird.fieldMark)
+                            .font(.subheadline)
+                    } header: {
+                        Text(verbatim: featuredBird.photo.title)
+                    }
+                }
                 Section {
                     Picker("Region", selection: $region) {
                         ForEach(BirdGuideRegion.allCases) { region in

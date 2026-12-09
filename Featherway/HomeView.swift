@@ -80,6 +80,8 @@ struct HomeView: View {
     @State private var sightings: [URL] = []
     @State private var selectedBirdID: String?
     @State private var showingBirdDiscovery = false
+    @State private var featuredBird: StarterBird?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var historySearch = ""
     @State private var historyOldestFirst = false
     @State private var historyDay: Date?
@@ -204,9 +206,10 @@ struct HomeView: View {
                 if loadFailed { loadSightings() }
             }
         }
-        .sheet(isPresented: $showingBirdDiscovery) {
+        .sheet(isPresented: $showingBirdDiscovery, onDismiss: { featuredBird = nil }) {
             let groups = loadFailed ? [] : BirdGroup.groups(for: sightings, details: detailsByURL)
-            BirdDiscoveryView(groups: groups) { id in
+            BirdDiscoveryView(groups: groups, featuredBird: featuredBird) { id in
+                selectedTab = .myBirds
                 selectedBirdID = id
             }
         }
@@ -393,8 +396,8 @@ struct HomeView: View {
                     Button("Beta Feedback", systemImage: "bubble.left") { closeSettings(for: .feedback) }
                 }
                 Section {
-                    NavigationLink("Course Photo Credits") {
-                        HomeCoursePhotoCredits()
+                    NavigationLink("Photo Credits") {
+                        HomePhotoCredits()
                     }
                 }
                 Section("Legal") {
@@ -1789,11 +1792,15 @@ struct HomeView: View {
     private var collection: some View {
         VStack(alignment: .leading, spacing: 11) {
             HStack {
-                Text(sightings.isEmpty && !loadFailed ? "Example Birds" : "Recent Sightings")
+                Text(sightings.isEmpty && !loadFailed ? "Birds to Look For" : "Recent Sightings")
                     .font(.system(.title2, design: .serif).weight(.medium))
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
-                if sightings.count > 3 && !loadFailed {
+                if sightings.isEmpty && !loadFailed {
+                    Text("Arizona")
+                        .font(.subheadline)
+                        .foregroundStyle(Palette.sage)
+                } else if sightings.count > 3 && !loadFailed {
                     Button("View all") {
                         historySearch = ""
                         historyDay = nil
@@ -1810,10 +1817,10 @@ struct HomeView: View {
             if loadFailed {
                 Button("Couldn’t load sightings. Try again") { loadSightings() }
             } else if sightings.isEmpty {
-                HStack(spacing: 6) {
-                    birdTile(.heron, name: "Great Blue Heron")
-                    birdTile(.hawk, name: "Hawk")
-                    birdTile(.quail, name: "Quail")
+                let columns = dynamicTypeSize.isAccessibilitySize ? 1 : 3
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .topLeading),
+                                         count: columns), spacing: 12) {
+                    ForEach(StarterBird.catalog, content: starterBirdTile)
                 }
             } else {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
@@ -1918,21 +1925,36 @@ struct HomeView: View {
         }
     }
 
-    private func birdTile(_ artwork: ImageResource, name: String) -> some View {
-        Color.clear
-            .aspectRatio(1.1, contentMode: .fit)
-            .overlay {
-                GeometryReader { geometry in
-                    Image(artwork)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: geometry.size.width, height: geometry.size.height)
-                }
+    private func starterBirdTile(_ bird: StarterBird) -> some View {
+        Button {
+            featuredBird = bird
+            showingBirdDiscovery = true
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                Color.clear
+                    .aspectRatio(dynamicTypeSize.isAccessibilitySize ? 1.6 : 1.32, contentMode: .fit)
+                    .overlay {
+                        GeometryReader { geometry in
+                            Image(bird.photo.id)
+                                .resizable()
+                                .scaledToFill()
+                                .frame(width: geometry.size.width, height: geometry.size.height)
+                        }
+                    }
+                    .clipShape(.rect(cornerRadius: 11))
+                    .accessibilityHidden(true)
+                Text(verbatim: bird.photo.title)
+                    .font(.system(.subheadline, design: .serif).weight(.semibold))
+                Text(bird.habitat)
+                    .font(.caption)
+                    .foregroundStyle(Palette.sage)
             }
-            .clipShape(.rect(cornerRadius: 11))
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(name)
-            .accessibilityAddTraits(.isImage)
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Opens an identification tip and the regional guide")
     }
 
     private var bottomBar: some View {

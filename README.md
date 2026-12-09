@@ -8,12 +8,18 @@ Featherway is a native SwiftUI birdwatching app for golfers. On an iPhone runnin
 2. Select the shared **Featherway** scheme and an iPhone simulator. For a connected iPhone, choose your signing team under **Signing & Capabilities**.
 3. Press **Run** (⌘R).
 
-The approved design references are in `references/`. The home mockup drives the layout, and the Great Blue Heron sighting mockup informs the visual style. The app bundles cropped artwork and a heron mark derived from the home mockup. **Spot a Bird** and **Import photo** sit above the round card. Home shows three example birds until the first save, then previews up to three recent sightings. Round records live in **Journal**, and backup and beta feedback are in **Settings**.
+The approved design references are in `references/`. The home mockup drives the layout, and the Great Blue Heron sighting mockup informs the visual style. The app bundles cropped artwork and a heron mark derived from the home mockup. **Spot a Bird** and **Import photo** sit above the round card. Home shows an Arizona starter guide with three field photos until the first save, then previews up to three recent sightings. Round records live in **Journal**, and backup and beta feedback are in **Settings**.
+
+## 1.5 Home bird guide QA
+
+- In a fresh install, open Home offline and find **Birds to Look For**. Check all three photographs and open each tile to verify the matching field tip and regional guide.
+- Save your first sighting. Home should switch to **Recent Sightings**, while **My Birds → Discover Birds** still opens the general guide.
+- Check **Settings → Photo Credits** for the course and bird photo sources and licenses.
 
 ## 1.5 Home photography QA
 
 - Open Home in airplane mode. Background Featherway and reopen it from the app switcher. The same image should remain. Fully close and relaunch to advance to the next of five real courses.
-- Check that the caption matches the photo and the headline is readable. Photo source, artist, and license are listed under **Settings → Course Photo Credits**.
+- Check that the caption matches the photo and the headline is readable. Photo source, artist, and license are listed under **Settings → Photo Credits**.
 - The five photos are McCormick Ranch Golf Club, Chambers Bay, Banff Springs Golf Course, St Andrews, and Pebble Beach Golf Links.
 
 ## 1.5 scorecard and bird guide QA
