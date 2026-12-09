@@ -23,8 +23,7 @@ struct BirdCaptureView: View {
     @State private var showingLocation = false
     @State private var showingDetails = false
 
-    init(round: ActiveRound?, recentCourses: [String], savedBirdNames: [String], initialPhoto: UIImage?, captureDate: Date?, onSave: @escaping (URL) -> Void) {
-        _observedAt = State(initialValue: captureDate ?? .now)
+    init(round: ActiveRound?, recentCourses: [String], savedBirdNames: [String], initialPhoto: UIImage?, onSave: @escaping (URL) -> Void) {
         _stage = State(initialValue: initialPhoto.map(Stage.review) ?? .checking)
         _course = State(initialValue: round?.course ?? "")
         _hole = State(initialValue: round?.lastSavedHole)

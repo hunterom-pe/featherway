@@ -61,9 +61,20 @@ struct CourseScorecard: Decodable, Identifiable {
         guard let resourceURL, let data = try? Data(contentsOf: resourceURL),
               let cards = try? JSONDecoder().decode([Self].self, from: data) else { return [] }
         return cards.filter { card in
-            card.pars.count == 18 && card.tees.allSatisfy { $0.yards.count == card.pars.count }
+            [9, 18].contains(card.pars.count) && card.tees.allSatisfy { $0.yards.count == card.pars.count }
         }
     }()
+
+    static func layouts(at course: String) -> [CourseScorecard] {
+        let prefix: String
+        switch matchKey(course) {
+        case "tpc scottsdale": prefix = "TPC Scottsdale "
+        case "arizona biltmore golf club", "arizona biltmore country club", "arizona biltmore":
+            prefix = "Arizona Biltmore Golf Club "
+        default: return []
+        }
+        return catalog.filter { $0.courseName.hasPrefix(prefix) }
+    }
 
     static func matching(_ course: String) -> CourseScorecard? {
         catalog.first { $0.matches(course) }
@@ -111,7 +122,8 @@ struct RoundScorecard: Codable {
     var tee: CourseScorecard.Tee? { sourceTee?.tee }
 
     func holeDetails(_ hole: Int) -> (par: Int, yards: Int)? {
-        guard holes.contains(hole), let (card, tee) = sourceTee else { return nil }
+        guard holes.contains(hole), let (card, tee) = sourceTee,
+              card.pars.indices.contains(hole - 1) else { return nil }
         return (card.pars[hole - 1], tee.yards[hole - 1])
     }
 
@@ -419,20 +431,6 @@ struct SightingFiles {
         let clock = calendar.dateComponents([.hour, .minute, .second], from: time)
         return calendar.date(bySettingHour: clock.hour ?? 0, minute: clock.minute ?? 0,
                              second: clock.second ?? 0, of: day) ?? day
-    }
-
-    static func captureDate(in photoData: Data, timeZone: TimeZone = .current) -> Date? {
-        guard let source = CGImageSourceCreateWithData(photoData as CFData, nil),
-              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [String: Any],
-              let exif = properties[kCGImagePropertyExifDictionary as String] as? [String: Any],
-              let value = exif[kCGImagePropertyExifDateTimeOriginal as String] as? String else { return nil }
-        let offset = exif["OffsetTimeOriginal"] as? String
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.timeZone = timeZone
-        formatter.dateFormat = offset == nil ? "yyyy:MM:dd HH:mm:ss" : "yyyy:MM:dd HH:mm:ssXXXXX"
-        return formatter.date(from: value + (offset ?? ""))
     }
 
     static func savedAt(for photo: URL) -> Date? {

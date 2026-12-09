@@ -55,7 +55,7 @@ struct HomeView: View {
     @State private var photoImportFailed = false
 
     private enum CaptureSource: Identifiable {
-        case camera, library(UIImage, Date?)
+        case camera, library(UIImage)
 
         enum ID { case camera, library }
 
@@ -67,14 +67,10 @@ struct HomeView: View {
         }
 
         var image: UIImage? {
-            if case .library(let image, _) = self { return image }
+            if case .library(let image) = self { return image }
             return nil
         }
 
-        var captureDate: Date? {
-            if case .library(_, let date) = self { return date }
-            return nil
-        }
     }
 
     @State private var sightings: [URL] = []
@@ -191,7 +187,7 @@ struct HomeView: View {
             Text("Try choosing the photo again.")
         }
         .fullScreenCover(item: $captureSource) { source in
-            BirdCaptureView(round: round, recentCourses: recentCourses, savedBirdNames: savedBirdNames, initialPhoto: source.image, captureDate: source.captureDate) { url in
+            BirdCaptureView(round: round, recentCourses: recentCourses, savedBirdNames: savedBirdNames, initialPhoto: source.image) { url in
                 let details = SightingFiles.details(for: url)
                 detailsByURL[url] = details
                 if let active = round {
@@ -563,18 +559,22 @@ struct HomeView: View {
                 }
             }
             Section("Round length") {
-                Picker("Round length", selection: $draftRoundLength) {
-                    Text("9 holes").tag(RoundLength.nine)
-                    Text("18 holes").tag(RoundLength.eighteen)
-                }
-                .pickerStyle(.segmented)
-
-                if draftRoundLength == .nine {
-                    Picker("Holes played", selection: $draftBackNine) {
-                        Text("Front nine").tag(false)
-                        Text("Back nine").tag(true)
+                if availableCourseScorecard?.pars.count == 9 {
+                    Text("9 holes")
+                } else {
+                    Picker("Round length", selection: $draftRoundLength) {
+                        Text("9 holes").tag(RoundLength.nine)
+                        Text("18 holes").tag(RoundLength.eighteen)
                     }
                     .pickerStyle(.segmented)
+
+                    if draftRoundLength == .nine {
+                        Picker("Holes played", selection: $draftBackNine) {
+                            Text("Front nine").tag(false)
+                            Text("Back nine").tag(true)
+                        }
+                        .pickerStyle(.segmented)
+                    }
                 }
             }
         }
@@ -753,8 +753,8 @@ struct HomeView: View {
                         Label("Use entered course", systemImage: "checkmark")
                     }
                 }
-                if CourseScorecard.matchKey(typedCourse) == "tpc scottsdale", courseLookup.courses.isEmpty {
-                    ForEach(CourseScorecard.catalog) { card in
+                if courseLookup.courses.isEmpty {
+                    ForEach(CourseScorecard.layouts(at: typedCourse)) { card in
                         Button(card.courseName) { chooseRoundCourse(card.courseName) }
                     }
                 }
@@ -766,15 +766,24 @@ struct HomeView: View {
                 }
                 if !courseLookup.courses.isEmpty {
                     ForEach(courseLookup.courses) { course in
-                        Button {
-                            chooseRoundCourse(course.name, location: course.location, timeZone: course.timeZone)
-                        } label: {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(verbatim: course.name)
-                                if !course.area.isEmpty {
-                                    Text(verbatim: course.area)
-                                        .font(.footnote)
-                                        .foregroundStyle(Palette.sage)
+                        let layouts = CourseScorecard.layouts(at: course.name)
+                        if layouts.isEmpty {
+                            Button {
+                                chooseRoundCourse(course.name, location: course.location, timeZone: course.timeZone)
+                            } label: {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(verbatim: course.name)
+                                    if !course.area.isEmpty {
+                                        Text(verbatim: course.area)
+                                            .font(.footnote)
+                                            .foregroundStyle(Palette.sage)
+                                    }
+                                }
+                            }
+                        } else {
+                            ForEach(layouts) { card in
+                                Button(card.courseName) {
+                                    chooseRoundCourse(card.courseName, location: course.location, timeZone: course.timeZone)
                                 }
                             }
                         }
@@ -827,7 +836,9 @@ struct HomeView: View {
                                        scores: previous.scores, teeID: teeID)
         } else {
             let teeID = availableCourseScorecard?.tees.first { $0.id == draftTeeID }?.id
-            scorecard = RoundScorecard(length: draftRoundLength, isBackNine: draftBackNine, teeID: teeID)
+            let nineOnly = availableCourseScorecard?.pars.count == 9
+            scorecard = RoundScorecard(length: nineOnly ? .nine : draftRoundLength,
+                                       isBackNine: !nineOnly && draftBackNine, teeID: teeID)
         }
         let isNew = round == nil
         guard var saved = ActiveRound(course: updated.course, lastSavedHole: sameCourse ? round?.lastSavedHole : nil,
@@ -1736,7 +1747,7 @@ struct HomeView: View {
     private var hero: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("YOUR COMPANION ON THE COURSE")
-                .font(.footnote.weight(.medium))
+                .font(.caption.weight(.medium))
                 .tracking(2)
 
             Rectangle()
@@ -1745,7 +1756,7 @@ struct HomeView: View {
                 .accessibilityHidden(true)
 
             Text("A little more to discover out here.")
-                .font(.system(.title, design: .serif).weight(.medium))
+                .font(.system(.title2, design: .serif).weight(.medium))
                 .accessibilityAddTraits(.isHeader)
         }
         .foregroundStyle(Palette.ivory)
@@ -1766,8 +1777,8 @@ struct HomeView: View {
                             LinearGradient(
                                 stops: [
                                     .init(color: .clear, location: 0),
-                                    .init(color: .black.opacity(0.25), location: 0.19),
-                                    .init(color: .black, location: 0.35)
+                                    .init(color: .black.opacity(0.5), location: 0.09),
+                                    .init(color: .black, location: 0.18)
                                 ],
                                 startPoint: .top,
                                 endPoint: .bottom
@@ -1855,7 +1866,7 @@ struct HomeView: View {
                 photoImportFailed = true
                 return
             }
-            captureSource = .library(image, SightingFiles.captureDate(in: data))
+            captureSource = .library(image)
         } catch {
             if !Task.isCancelled { photoImportFailed = true }
         }
