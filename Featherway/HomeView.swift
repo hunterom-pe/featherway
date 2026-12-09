@@ -6,6 +6,8 @@ import UniformTypeIdentifiers
 import WebKit
 
 struct HomeView: View {
+    var coursePhoto = HomeCoursePhoto.catalog[0]
+
     @State private var justSavedPhoto: URL?
     @State private var showingFeedback = false
     @State private var feedback = ""
@@ -389,6 +391,11 @@ struct HomeView: View {
                 }
                 Section {
                     Button("Beta Feedback", systemImage: "bubble.left") { closeSettings(for: .feedback) }
+                }
+                Section {
+                    NavigationLink("Course Photo Credits") {
+                        HomeCoursePhotoCredits()
+                    }
                 }
                 Section("Legal") {
                     NavigationLink("Privacy Policy") {
@@ -1747,16 +1754,17 @@ struct HomeView: View {
             GeometryReader { geometry in
                 ZStack(alignment: .bottom) {
                     Palette.heroGreen
-                    Image(.course)
+                    Image(coursePhoto.id)
                         .resizable()
                         .scaledToFill()
-                        .frame(width: geometry.size.width, height: 161, alignment: .bottom)
+                        .frame(width: geometry.size.width, height: 161)
                         .clipped()
                         .mask(alignment: .top) {
                             LinearGradient(
                                 stops: [
                                     .init(color: .clear, location: 0),
-                                    .init(color: .black, location: 0.43)
+                                    .init(color: .black.opacity(0.25), location: 0.38),
+                                    .init(color: .black, location: 0.70)
                                 ],
                                 startPoint: .top,
                                 endPoint: .bottom
@@ -1765,6 +1773,15 @@ struct HomeView: View {
                 }
             }
             .accessibilityHidden(true)
+        }
+        .overlay(alignment: .bottomLeading) {
+            Text(verbatim: coursePhoto.title)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(Palette.ivory)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 5)
+                .background(.black.opacity(0.68), in: .rect(cornerRadius: 5))
+                .padding(12)
         }
         .clipShape(.rect(cornerRadius: 17))
     }

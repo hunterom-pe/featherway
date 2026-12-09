@@ -10,6 +10,12 @@ Featherway is a native SwiftUI birdwatching app for golfers. On an iPhone runnin
 
 The approved design references are in `references/`. The home mockup drives the layout, and the Great Blue Heron sighting mockup informs the visual style. The app bundles cropped artwork and a heron mark derived from the home mockup. **Spot a Bird** and **Import photo** sit above the round card. Home shows three example birds until the first save, then previews up to three recent sightings. Round records live in **Journal**, and backup and beta feedback are in **Settings**.
 
+## 1.5 Home photography QA
+
+- Open Home in airplane mode. Background Featherway and reopen it from the app switcher. The same image should remain. Fully close and relaunch to advance to the next of five real courses.
+- Check that the caption matches the photo and the headline is readable. Photo source, artist, and license are listed under **Settings → Course Photo Credits**.
+- The five photos are McCormick Ranch Golf Club, Chambers Bay, Banff Springs Golf Course, St Andrews, and Pebble Beach Golf Links.
+
 ## 1.5 scorecard and bird guide QA
 
 - In airplane mode, type **TPC Scottsdale** in Start a Round. Select **Champions Course** and verify Black, Blue, White and Red are offered. Start with Black and confirm hole 1 is **Par 4 · 371 yd**. Save and reopen the round, then finish and check its tee and scored holes in Journal.
