@@ -527,8 +527,7 @@ struct HomeView: View {
     private var roundCourseName: String { selectedRoundCourse ?? draftCourse }
 
     private var availableCourseScorecard: CourseScorecard? {
-        guard let card = CourseScorecard.stadium, card.matches(roundCourseName) else { return nil }
-        return card
+        CourseScorecard.matching(roundCourseName)
     }
 
     private var roundSetup: some View {
@@ -744,9 +743,10 @@ struct HomeView: View {
                         Label("Use entered course", systemImage: "checkmark")
                     }
                 }
-                if let card = CourseScorecard.stadium,
-                   CourseScorecard.matchKey(typedCourse) == "tpc scottsdale" {
-                    Button(card.courseName) { chooseRoundCourse(card.courseName) }
+                if CourseScorecard.matchKey(typedCourse) == "tpc scottsdale", courseLookup.courses.isEmpty {
+                    ForEach(CourseScorecard.catalog) { card in
+                        Button(card.courseName) { chooseRoundCourse(card.courseName) }
+                    }
                 }
                 if courseLookup.isSearching {
                     ProgressView("Finding courses…")
@@ -812,9 +812,9 @@ struct HomeView: View {
         let sameCourse = updated.courseKey == round?.courseKey
         let scorecard: RoundScorecard
         if let previous = round?.scorecard {
-            let matchesCatalog = CourseScorecard.stadium?.matches(updated.course) == true
+            let teeID = CourseScorecard.matching(updated.course)?.tees.first { $0.id == previous.teeID }?.id
             scorecard = RoundScorecard(length: previous.length, isBackNine: previous.isBackNine,
-                                       scores: previous.scores, teeID: matchesCatalog ? previous.teeID : nil)
+                                       scores: previous.scores, teeID: teeID)
         } else {
             let teeID = availableCourseScorecard?.tees.first { $0.id == draftTeeID }?.id
             scorecard = RoundScorecard(length: draftRoundLength, isBackNine: draftBackNine, teeID: teeID)

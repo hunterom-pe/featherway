@@ -1,5 +1,26 @@
 import SwiftUI
 
+enum BirdGuideSeason: CaseIterable, Identifiable {
+    case winter
+    case springAndSummer
+
+    var id: Self { self }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .winter: "Winter"
+        case .springAndSummer: "Spring & summer"
+        }
+    }
+
+    static var current: Self {
+        switch Calendar.current.component(.month, from: .now) {
+        case 3...8: .springAndSummer
+        default: .winter
+        }
+    }
+}
+
 enum BirdGuideRegion: String, CaseIterable, Identifiable {
     case centralArizona
     case pugetSound
@@ -29,7 +50,9 @@ enum BirdGuideRegion: String, CaseIterable, Identifiable {
             [
                 ("Audubon · Central Arizona birds", URL(string: "https://www.audubon.org/rio-salado/explore/native-plants")!),
                 ("Arizona Game & Fish · Powers Butte", URL(string: "https://www.azgfd.com/location/powers-butte-wildlife-area/")!),
-                ("Audubon · American Wigeon", URL(string: "https://www.audubon.org/field-guide/bird/american-wigeon")!)
+                ("Audubon · American Wigeon", URL(string: "https://www.audubon.org/field-guide/bird/american-wigeon")!),
+                ("Arizona Game & Fish · Robbins Butte", URL(string: "https://www.azgfd.com/location/robbins-butte-wildlife-area/")!),
+                ("Audubon · Ash-throated Flycatcher", URL(string: "https://www.audubon.org/field-guide/bird/ash-throated-flycatcher")!)
             ]
         case .pugetSound:
             [
@@ -39,7 +62,9 @@ enum BirdGuideRegion: String, CaseIterable, Identifiable {
         case .centralFlorida:
             [
                 ("Florida FWC · Upper St. Johns River Marsh", URL(string: "https://myfwc.com/recreation/cooperative/upper-st-johns-river-marsh/")!),
-                ("Florida FWC · Seasonal wildlife viewing", URL(string: "https://myfwc.com/viewing/how/before-you-go/")!)
+                ("Florida FWC · Seasonal wildlife viewing", URL(string: "https://myfwc.com/viewing/how/before-you-go/")!),
+                ("Florida FWC · Goodwin waterfowl", URL(string: "https://myfwc.com/recreation/lead/tm-goodwin/wildlife/")!),
+                ("Florida FWC · Chinsegut nesting birds", URL(string: "https://myfwc.com/recreation/lead/chinsegut/wildlife/")!)
             ]
         }
     }
@@ -74,14 +99,38 @@ enum BirdGuideRegion: String, CaseIterable, Identifiable {
         }
     }
 
-    var winterBird: GuideBird {
-        switch self {
-        case .centralArizona:
-            GuideBird("American Wigeon", "Scan ponds for dabbling ducks. Males often show a pale crown and a green patch behind the eye.")
-        case .pugetSound:
-            GuideBird("Bufflehead", "Scan open water for this little diving duck. Males have a large white patch at the back of the head.")
-        case .centralFlorida:
-            GuideBird("American Robin", "Check lawns and fruiting trees for flocks. Look for an orange breast and a gray-brown back.")
+    func seasonalBirds(_ season: BirdGuideSeason) -> [GuideBird] {
+        switch (self, season) {
+        case (.centralArizona, .winter):
+            [
+                GuideBird("American Wigeon", "Scan ponds for dabbling ducks. Males often show a pale crown and a green patch behind the eye."),
+                GuideBird("Yellow-rumped Warbler", "Check trees along ponds. Look for a yellow patch just above the tail, especially as the bird flies away.")
+            ]
+        case (.centralArizona, .springAndSummer):
+            [
+                GuideBird("Ash-throated Flycatcher", "Watch open perches on desert trees. Look for a pale gray throat, a faint yellow belly, and rusty edging on the wings."),
+                GuideBird("White-winged Dove", "Check trees and open ground. In flight, broad white stripes stand out against the darker outer wings.")
+            ]
+        case (.pugetSound, .winter):
+            [
+                GuideBird("Bufflehead", "Scan open water for this little diving duck. Males have a large white patch at the back of the head."),
+                GuideBird("Golden-crowned Sparrow", "Look low along brushy edges for a large sparrow with a small yellow patch on the crown.")
+            ]
+        case (.pugetSound, .springAndSummer):
+            [
+                GuideBird("Rufous Hummingbird", "Watch flowering shrubs. Adult males show rusty orange on the back and flanks."),
+                GuideBird("Violet-green Swallow", "Scan over ponds for quick flights. Look for a white belly and bright white patches at the sides of the rump.")
+            ]
+        case (.centralFlorida, .winter):
+            [
+                GuideBird("American Robin", "Check lawns and fruiting trees for flocks. Look for an orange breast and a gray-brown back."),
+                GuideBird("Ring-necked Duck", "Look for diving ducks on ponds. A peaked head and a white band near the bill tip are easier to see than the neck ring.")
+            ]
+        case (.centralFlorida, .springAndSummer):
+            [
+                GuideBird("Summer Tanager", "Scan the leafy canopy. Males are red with a pale bill, while females are yellowish."),
+                GuideBird("White-eyed Vireo", "Check dense shrubs for a small bird with pale eyes in adults, yellow around the eyes, and two white wing bars.")
+            ]
         }
     }
 }
@@ -108,6 +157,7 @@ struct GuideBird: Identifiable {
 struct BirdDiscoveryView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("birdGuideRegion") private var region = BirdGuideRegion.centralArizona
+    @State private var season = BirdGuideSeason.current
 
     let groups: [BirdGroup]
     let openGallery: (String) -> Void
@@ -124,11 +174,17 @@ struct BirdDiscoveryView: View {
                 } footer: {
                     Text(region.habitat)
                 }
+                Section("Seasonal birds") {
+                    Picker("Season", selection: $season) {
+                        ForEach(BirdGuideSeason.allCases) { option in
+                            Text(option.title).tag(option)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    ForEach(region.seasonalBirds(season), content: birdRow)
+                }
                 Section("Birds to look for") {
                     ForEach(region.birds, content: birdRow)
-                }
-                Section("Winter visitor") {
-                    birdRow(region.winterBird)
                 }
                 Section("Field references") {
                     ForEach(region.sources, id: \.url) { source in

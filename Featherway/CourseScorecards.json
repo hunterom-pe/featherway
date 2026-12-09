@@ -1,132 +1,76 @@
-{
-  "attribution": "© OpenStreetMap contributors (ODbL 1.0) via OpenGolfAPI",
-  "license": "https://opendatacommons.org/licenses/odbl/1-0/",
-  "source": "https://api.opengolfapi.org/v1/courses/67b630ff-e205-479a-8ae6-f69bb1a00dbd/holes",
-  "verifiedAgainst": "https://tpc.com/scottsdale/stadium-course-scorecard/",
-  "courseName": "TPC Scottsdale Stadium Course",
-  "aliases": [
-    "TPC Scottsdale Stadium",
-    "TPC Scottsdale The Stadium Course",
-    "Stadium Course at TPC Scottsdale",
-    "TPC Scottsdale Stadium Course Scottsdale",
-    "TPC Scottsdale Stadium Course Scottsdale AZ"
-  ],
-  "pars": [
-    4,
-    4,
-    5,
-    3,
-    4,
-    4,
-    3,
-    4,
-    4,
-    4,
-    4,
-    3,
-    5,
-    4,
-    5,
-    3,
-    4,
-    4
-  ],
-  "tees": [
-    {
-      "id": "tpc-scottsdale-stadium-championship-v1",
-      "name": "Championship",
-      "yards": [
-        403,
-        442,
-        558,
-        183,
-        470,
-        432,
-        215,
-        475,
-        453,
-        428,
-        472,
-        192,
-        558,
-        490,
-        553,
-        163,
-        332,
-        442
-      ]
-    },
-    {
-      "id": "tpc-scottsdale-stadium-players-v1",
-      "name": "Players",
-      "yards": [
-        355,
-        410,
-        530,
-        157,
-        417,
-        386,
-        188,
-        445,
-        405,
-        402,
-        446,
-        170,
-        508,
-        461,
-        498,
-        140,
-        294,
-        402
-      ]
-    },
-    {
-      "id": "tpc-scottsdale-stadium-resort-v1",
-      "name": "Resort",
-      "yards": [
-        339,
-        386,
-        510,
-        141,
-        373,
-        348,
-        164,
-        418,
-        381,
-        373,
-        416,
-        149,
-        482,
-        426,
-        459,
-        119,
-        255,
-        371
-      ]
-    },
-    {
-      "id": "tpc-scottsdale-stadium-forward-v1",
-      "name": "Forward",
-      "yards": [
-        314,
-        357,
-        470,
-        114,
-        350,
-        316,
-        138,
-        322,
-        334,
-        342,
-        379,
-        122,
-        454,
-        401,
-        407,
-        98,
-        228,
-        318
-      ]
-    }
-  ]
-}
+[
+  {
+    "attribution": "© OpenStreetMap contributors (ODbL 1.0) via OpenGolfAPI",
+    "license": "https://opendatacommons.org/licenses/odbl/1-0/",
+    "source": "https://api.opengolfapi.org/v1/courses/67b630ff-e205-479a-8ae6-f69bb1a00dbd/holes",
+    "verifiedAgainst": "https://tpc.com/scottsdale/stadium-course-scorecard/",
+    "courseName": "TPC Scottsdale Stadium Course",
+    "aliases": [
+      "TPC Scottsdale Stadium",
+      "TPC Scottsdale The Stadium Course",
+      "Stadium Course at TPC Scottsdale",
+      "TPC Scottsdale Stadium Course Scottsdale",
+      "TPC Scottsdale Stadium Course Scottsdale AZ"
+    ],
+    "pars": [4, 4, 5, 3, 4, 4, 3, 4, 4, 4, 4, 3, 5, 4, 5, 3, 4, 4],
+    "tees": [
+      {
+        "id": "tpc-scottsdale-stadium-championship-v1",
+        "name": "Championship",
+        "yards": [403, 442, 558, 183, 470, 432, 215, 475, 453, 428, 472, 192, 558, 490, 553, 163, 332, 442]
+      },
+      {
+        "id": "tpc-scottsdale-stadium-players-v1",
+        "name": "Players",
+        "yards": [355, 410, 530, 157, 417, 386, 188, 445, 405, 402, 446, 170, 508, 461, 498, 140, 294, 402]
+      },
+      {
+        "id": "tpc-scottsdale-stadium-resort-v1",
+        "name": "Resort",
+        "yards": [339, 386, 510, 141, 373, 348, 164, 418, 381, 373, 416, 149, 482, 426, 459, 119, 255, 371]
+      },
+      {
+        "id": "tpc-scottsdale-stadium-forward-v1",
+        "name": "Forward",
+        "yards": [314, 357, 470, 114, 350, 316, 138, 322, 334, 342, 379, 122, 454, 401, 407, 98, 228, 318]
+      }
+    ]
+  },
+  {
+    "attribution": "© OpenStreetMap contributors (ODbL 1.0) via OpenGolfAPI",
+    "license": "https://opendatacommons.org/licenses/odbl/1-0/",
+    "source": "https://api.opengolfapi.org/v1/courses/7aa5d153-3357-44bf-939f-660015d31587/holes",
+    "verifiedAgainst": "https://tpc.com/scottsdale/champions-course-scorecard/",
+    "courseName": "TPC Scottsdale Champions Course",
+    "aliases": [
+      "TPC Scottsdale Champions",
+      "TPC Scottsdale The Champions Course",
+      "Champions Course at TPC Scottsdale",
+      "TPC Scottsdale Champions Course Scottsdale",
+      "TPC Scottsdale Champions Course Scottsdale AZ"
+    ],
+    "pars": [4, 4, 3, 5, 4, 3, 4, 3, 5, 5, 4, 4, 3, 4, 4, 3, 5, 4],
+    "tees": [
+      {
+        "id": "tpc-scottsdale-champions-black-v1",
+        "name": "Black",
+        "yards": [371, 461, 174, 556, 477, 202, 393, 212, 575, 542, 474, 446, 164, 429, 359, 215, 605, 460]
+      },
+      {
+        "id": "tpc-scottsdale-champions-blue-v1",
+        "name": "Blue",
+        "yards": [338, 428, 144, 521, 442, 188, 383, 191, 532, 514, 456, 423, 148, 410, 334, 189, 583, 429]
+      },
+      {
+        "id": "tpc-scottsdale-champions-white-v1",
+        "name": "White",
+        "yards": [323, 373, 134, 495, 385, 145, 355, 166, 516, 484, 433, 395, 117, 399, 313, 157, 552, 385]
+      },
+      {
+        "id": "tpc-scottsdale-champions-red-v1",
+        "name": "Red",
+        "yards": [278, 325, 113, 459, 289, 121, 313, 137, 451, 464, 384, 353, 106, 350, 289, 118, 462, 330]
+      }
+    ]
+  }
+]

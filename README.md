@@ -10,6 +10,14 @@ Featherway is a native SwiftUI birdwatching app for golfers. On an iPhone runnin
 
 The approved design references are in `references/`. The home mockup drives the layout, and the Great Blue Heron sighting mockup informs the visual style. The app bundles cropped artwork and a heron mark derived from the home mockup. **Spot a Bird** and **Import photo** sit above the round card. Home shows three example birds until the first save, then previews up to three recent sightings. Round records live in **Journal**, and backup and beta feedback are in **Settings**.
 
+## 1.5 scorecard and bird guide QA
+
+- In airplane mode, type **TPC Scottsdale** in Start a Round. Select **Champions Course** and verify Black, Blue, White and Red are offered. Start with Black and confirm hole 1 is **Par 4 · 371 yd**. Save and reopen the round, then finish and check its tee and scored holes in Journal.
+- Try Stadium in a separate round and confirm the four existing tee sets still appear. Change an active round from a supported course to another layout and verify the previous tee is cleared and the strokes you already entered are kept.
+- Open **My Birds → Discover Birds** in airplane mode. Switch between **Winter** and **Spring & summer**, then change regions. Check that both seasonal birds update and that saved birds still link to their galleries.
+
+Champions uses the standard Black, Blue, White and Red yardages from the published card. [Champions scorecard](https://tpc.com/scottsdale/champions-course-scorecard/)
+
 ## 1.5 weather and daylight QA
 
 - With location permission on, tap **Find Nearby** from a spot where the nearest golf course is more than 2 km away. Check that courses within 25 km appear nearest first and that searching by name still works.
@@ -40,7 +48,7 @@ The approved design references are in `references/`. The home mockup drives the 
 
 - In airplane mode, start a round and type **TPC Scottsdale**. Tap **TPC Scottsdale Stadium Course**, choose **Championship**, and start a back-nine round. Open Scorecard and confirm hole 10 shows **Par 4 · 428 yd** and hole 18 shows **Par 4 · 442 yd**. Save a score and reopen the app to check the tee and score are retained. End the round and verify them in Journal.
 - Try **Manual scoring** on Stadium and enter **TPC Scottsdale Champions Course** as a separate round. Scoring should work with plain hole numbers in both cases. Changing an active round to another course should clear the Stadium tee and keep strokes already entered.
-- The stadium catalog is bundled as `Featherway/CourseScorecards.json`. Scorecards with tee details give source credit, link to the Open Database License, and can share the bundled data. Keep shipped tee IDs resolvable for saved rounds when updating the catalog.
+- The course catalog is bundled as `Featherway/CourseScorecards.json`. Scorecards with tee details give source credit, link to the Open Database License, and can share the bundled data. Keep shipped tee IDs resolvable for saved rounds when updating the catalog.
 
 - Fully close Featherway and reopen it. Check the green launch screen and centered ivory logo and name, then open Spot a Bird. Switch away and back and confirm the intro does not replay.
 
