@@ -1801,17 +1801,22 @@ struct HomeView: View {
     }
 
     private var collection: some View {
+        VStack(alignment: .leading, spacing: 24) {
+            if loadFailed || !sightings.isEmpty {
+                recentSightings
+            }
+            regionalBirdExamples
+        }
+    }
+
+    private var recentSightings: some View {
         VStack(alignment: .leading, spacing: 11) {
             HStack {
-                Text(sightings.isEmpty && !loadFailed ? "Birds to Look For" : "Recent Sightings")
+                Text("Recent Sightings")
                     .font(.system(.title2, design: .serif).weight(.medium))
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
-                if sightings.isEmpty && !loadFailed {
-                    Text("Arizona")
-                        .font(.subheadline)
-                        .foregroundStyle(Palette.sage)
-                } else if sightings.count > 3 && !loadFailed {
+                if sightings.count > 3 && !loadFailed {
                     Button("View all") {
                         historySearch = ""
                         historyDay = nil
@@ -1827,12 +1832,6 @@ struct HomeView: View {
 
             if loadFailed {
                 Button("Couldn’t load sightings. Try again") { loadSightings() }
-            } else if sightings.isEmpty {
-                let columns = dynamicTypeSize.isAccessibilitySize ? 1 : 3
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .topLeading),
-                                         count: columns), spacing: 12) {
-                    ForEach(StarterBird.catalog, content: starterBirdTile)
-                }
             } else {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
                     ForEach(sightings.prefix(3), id: \.self) { url in
@@ -1844,6 +1843,27 @@ struct HomeView: View {
                         .accessibilityLabel(details(for: url).name ?? "View unnamed sighting")
                     }
                 }
+            }
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    private var regionalBirdExamples: some View {
+        let columns = dynamicTypeSize.isAccessibilitySize ? 1 : 3
+        return VStack(alignment: .leading, spacing: 11) {
+            HStack {
+                Text("Birds to Look For")
+                    .font(.system(.title2, design: .serif).weight(.medium))
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 8)
+                Text("Arizona")
+                    .font(.subheadline)
+                    .foregroundStyle(Palette.sage)
+            }
+
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .topLeading),
+                                     count: columns), spacing: 12) {
+                ForEach(StarterBird.catalog, content: starterBirdTile)
             }
         }
         .accessibilityElement(children: .contain)
