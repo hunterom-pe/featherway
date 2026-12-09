@@ -362,12 +362,15 @@ struct SightingFiles {
         return destination.appending(path: filename)
     }
 
-    func completedRounds() throws -> [CompletedRound] {
+    func completedRounds() throws -> (rounds: [CompletedRound], unreadableCount: Int) {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        return try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+        let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
             .filter { $0.lastPathComponent.hasPrefix("round-") && $0.pathExtension == "json" }
-            .map { try JSONDecoder().decode(CompletedRound.self, from: Data(contentsOf: $0)) }
-            .sorted { $0.endedAt > $1.endedAt }
+        let decoder = JSONDecoder()
+        let rounds = files.compactMap { file in
+            try? decoder.decode(CompletedRound.self, from: Data(contentsOf: file))
+        }
+        return (rounds.sorted { $0.endedAt > $1.endedAt }, files.count - rounds.count)
     }
 
     func saveRound(_ round: CompletedRound) throws {
@@ -388,14 +391,16 @@ struct SightingFiles {
         }
     }
 
-    func makeBackup() async throws -> Data {
+    func makeBackup() async throws -> (data: Data, unreadableRoundCount: Int) {
         let entries = try list().map { photo in
             try Backup.Entry(id: photo.deletingPathExtension().lastPathComponent,
                              jpeg: Data(contentsOf: photo), details: Self.details(for: photo))
         }
         let encoder = PropertyListEncoder()
         encoder.outputFormat = .binary
-        return try encoder.encode(Backup(version: 1, sightings: entries, rounds: try completedRounds()))
+        let completed = try completedRounds()
+        let data = try encoder.encode(Backup(version: 1, sightings: entries, rounds: completed.rounds))
+        return (data, completed.unreadableCount)
     }
 
     func restoreBackup(from file: URL) async throws -> (sightings: Int, rounds: Int) {
@@ -418,7 +423,7 @@ struct SightingFiles {
             _ = try savePackage(entry.jpeg, id: entry.id, details: entry.details)
             restored += 1
         }
-        var existingRounds = Set(try completedRounds().map(\.id))
+        var existingRounds = Set(try completedRounds().rounds.map(\.id))
         var restoredRounds = 0
         for round in backup.rounds ?? [] where existingRounds.insert(round.id).inserted {
             try saveRound(round)

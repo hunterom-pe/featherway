@@ -17,6 +17,7 @@ struct HomeView: View {
     @State private var importingBackup = false
     @State private var backupBusy = false
     @State private var backupMessage = ""
+    @State private var backupUnreadableRoundCount = 0
     @State private var showingBackupMessage = false
 
     @AppStorage("favoriteCourseKeys") private var storedFavoriteCourseKeys = ""
@@ -33,6 +34,7 @@ struct HomeView: View {
     @State private var draftTeeID: String?
     @State private var roundSaveFailed = false
     @State private var journalLoadFailed = false
+    @State private var unreadableRoundCount = 0
     @State private var completedRounds: [CompletedRound] = []
     @State private var roundRecap: FeatherwayShareCard?
     @State private var preparingRoundRecap = false
@@ -164,7 +166,14 @@ struct HomeView: View {
         .fileExporter(isPresented: $exportingBackup, document: backupDocument,
                       contentType: .propertyList, defaultFilename: "Featherway Backup") { result in
             backupDocument = nil
-            if case .failure = result { reportBackup("The backup couldn’t be saved. Try exporting again.") }
+            switch result {
+            case .success where backupUnreadableRoundCount > 0:
+                reportBackup("Backup saved. It excludes rounds Featherway couldn’t read.")
+            case .success:
+                break
+            case .failure:
+                reportBackup("The backup couldn’t be saved. Try exporting again.")
+            }
         }
         .fileImporter(isPresented: $importingBackup, allowedContentTypes: [.propertyList]) { result in
             switch result {
@@ -974,6 +983,8 @@ struct HomeView: View {
                 Section("Completed rounds") {
                     if journalLoadFailed {
                         Button("Couldn’t load rounds. Try again") { loadRounds() }
+                    } else if unreadableRoundCount > 0 {
+                        Button("Some rounds couldn’t be read. Try again") { loadRounds() }
                     } else if completedRounds.isEmpty {
                         Text("Finish a round to see it here.")
                             .foregroundStyle(.secondary)
@@ -1915,7 +1926,9 @@ struct HomeView: View {
         Task {
             defer { backupBusy = false }
             do {
-                backupDocument = FeatherwayBackupDocument(data: try await SightingFiles.local.makeBackup())
+                let backup = try await SightingFiles.local.makeBackup()
+                backupDocument = FeatherwayBackupDocument(data: backup.data)
+                backupUnreadableRoundCount = backup.unreadableRoundCount
                 exportingBackup = true
             } catch {
                 reportBackup("The backup couldn’t be prepared. Try again.")
@@ -1952,7 +1965,9 @@ struct HomeView: View {
 
     private func loadRounds() {
         do {
-            completedRounds = try SightingFiles.local.completedRounds()
+            let completed = try SightingFiles.local.completedRounds()
+            completedRounds = completed.rounds
+            unreadableRoundCount = completed.unreadableCount
             journalLoadFailed = false
             if let round, completedRounds.contains(where: { $0.id == round.id }) {
                 setRound(nil)
