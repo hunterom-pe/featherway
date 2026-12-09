@@ -22,6 +22,7 @@ struct HomeView: View {
     @AppStorage("favoriteCourseKeys") private var storedFavoriteCourseKeys = ""
     @StateObject private var courseLookup = CourseLookup()
     @State private var showingRound = false
+    @State private var confirmingRoundDiscard = false
     @State private var showingSettings = false
     @State private var settingsAction: SettingsAction?
     @State private var showingScorecard = false
@@ -674,12 +675,29 @@ struct HomeView: View {
                         .contentShape(Rectangle())
                 }
                 .foregroundStyle(Palette.copper)
+
+                Button(role: .destructive) {
+                    confirmingRoundDiscard = true
+                } label: {
+                    Label("Discard Round", systemImage: "trash")
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
             }
             .padding(16)
         }
         .background(Palette.ivory)
         .navigationTitle("Current Round")
         .navigationBarTitleDisplayMode(.inline)
+        .alert("Discard this round?", isPresented: $confirmingRoundDiscard) {
+            Button("Keep Round", role: .cancel) {}
+            Button("Discard Round", role: .destructive) {
+                guard round?.id == active.id else { return }
+                setRound(nil)
+            }
+        } message: {
+            Text("The round and its scorecard will be discarded. Any bird sightings you saved will stay in your collection.")
+        }
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button("Done") { showingRound = false }
