@@ -1771,14 +1771,14 @@ struct HomeView: View {
                     Image(coursePhoto.id)
                         .resizable()
                         .scaledToFill()
-                        .frame(width: geometry.size.width, height: 161)
+                        .frame(width: geometry.size.width, height: 175)
                         .clipped()
                         .mask(alignment: .top) {
                             LinearGradient(
                                 stops: [
                                     .init(color: .clear, location: 0),
-                                    .init(color: .black.opacity(0.5), location: 0.09),
-                                    .init(color: .black, location: 0.18)
+                                    .init(color: .black.opacity(0.35), location: 0.12),
+                                    .init(color: .black, location: 0.25)
                                 ],
                                 startPoint: .top,
                                 endPoint: .bottom
