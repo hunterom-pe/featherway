@@ -118,9 +118,10 @@ struct ActiveRound {
     let lastSavedHole: Int?
     var scorecard: RoundScorecard
     var weather: RoundWeather?
+    var daylight: RoundDaylight?
 
     init?(course: String, lastSavedHole: Int? = nil, id: UUID = UUID(), startedAt: Date = .now,
-          scorecard: RoundScorecard = RoundScorecard(), weather: RoundWeather? = nil) {
+          scorecard: RoundScorecard = RoundScorecard(), weather: RoundWeather? = nil, daylight: RoundDaylight? = nil) {
         let trimmed = course.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
         self.id = id
@@ -128,6 +129,7 @@ struct ActiveRound {
         self.course = trimmed
         self.scorecard = scorecard
         self.weather = weather
+        self.daylight = daylight
         self.lastSavedHole = lastSavedHole.flatMap { (1...18).contains($0) ? $0 : nil }
     }
 
@@ -138,7 +140,7 @@ struct ActiveRound {
     func recording(_ location: SightingLocation?) -> ActiveRound {
         guard let location, location.courseKey == courseKey, let hole = location.hole else { return self }
         return ActiveRound(course: course, lastSavedHole: hole, id: id, startedAt: startedAt,
-                           scorecard: scorecard, weather: weather) ?? self
+                           scorecard: scorecard, weather: weather, daylight: daylight) ?? self
     }
 
     static func load(from defaults: UserDefaults = .standard) -> ActiveRound? {
@@ -153,11 +155,13 @@ struct ActiveRound {
             }
         }
         let weather = (values["weather"] as? Data).flatMap { try? PropertyListDecoder().decode(RoundWeather.self, from: $0) }
+        let daylight = (values["daylight"] as? Data).flatMap { try? PropertyListDecoder().decode(RoundDaylight.self, from: $0) }
         let round = ActiveRound(course: course, lastSavedHole: values["lastSavedHole"] as? Int,
                                 id: id ?? UUID(), startedAt: values["startedAt"] as? Date ?? .now,
                                 scorecard: RoundScorecard(length: length,
                                                           isBackNine: values["backNine"] as? Bool ?? false,
-                                                          scores: scores, teeID: values["teeID"] as? String), weather: weather)
+                                                          scores: scores, teeID: values["teeID"] as? String),
+                                weather: weather, daylight: daylight)
         if id == nil { store(round, in: defaults) }
         return round
     }
@@ -171,6 +175,9 @@ struct ActiveRound {
             values["teeID"] = round.scorecard.teeID
             if let weather = round.weather {
                 values["weather"] = try? PropertyListEncoder().encode(weather)
+            }
+            if let daylight = round.daylight {
+                values["daylight"] = try? PropertyListEncoder().encode(daylight)
             }
             values["holeScores"] = Dictionary(uniqueKeysWithValues: round.scorecard.scores.map { (String($0.key), $0.value) })
             defaults.set(values, forKey: "activeRound")
@@ -189,6 +196,7 @@ struct CompletedRound: Codable, Identifiable {
     let totalScore: Int?
     let scorecard: RoundScorecard?
     let weather: RoundWeather?
+    let daylight: RoundDaylight?
 
     init(_ active: ActiveRound, notes: String, totalScore: Int?, endedAt: Date = .now) {
         id = active.id
@@ -200,6 +208,7 @@ struct CompletedRound: Codable, Identifiable {
         self.totalScore = active.scorecard.total ?? totalScore
         self.scorecard = active.scorecard
         self.weather = active.weather
+        self.daylight = active.daylight
     }
 }
 

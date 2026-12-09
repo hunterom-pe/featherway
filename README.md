@@ -1,4 +1,4 @@
-# Featherway 1.0 Release Candidate
+# Featherway 1.5 Development
 
 Featherway is a native SwiftUI birdwatching app for golfers. On an iPhone running iOS 17 or later, Spot a Bird opens the native still camera. Use Photo opens a preview with optional bird name, golf course and hole number. Save Sighting keeps the photo in Featherway’s private collection on the iPhone. Discard Photo returns home.
 
@@ -9,6 +9,13 @@ Featherway is a native SwiftUI birdwatching app for golfers. On an iPhone runnin
 3. Press **Run** (⌘R).
 
 The approved design references are in `references/`. The home mockup drives the layout, and the Great Blue Heron sighting mockup informs the visual style. The app bundles cropped artwork and a heron mark derived from the home mockup. **Spot a Bird** and **Import photo** sit above the round card. Home shows three example birds until the first save, then previews up to three recent sightings. Round records live in **Journal**, and backup and beta feedback are in **Settings**.
+
+## 1.5 weather and daylight QA
+
+- Search for a course by name and choose an Apple Maps result. Leave **Save starting weather** on and start the round. In Current Round, verify sunrise and sunset in the course’s local time. Wind direction appears when the NWS station reports it. Calm or a reading with no direction should still display correctly.
+- Finish the round, switch on airplane mode, and reopen it in Journal. Compare the weather and daylight to what you saw in Current Round. Open an older Journal entry to check that its original weather still appears.
+- Start a manual round, or start a round after turning off **Save starting weather**, and check that scoring, sightings, and saving still work. Switching the course during an active round clears the original course’s weather and daylight.
+- Daylight estimates use the course’s coordinates and time zone. They work without a station observation when Apple Maps supplied the time zone. The National Weather Service lookup can supply the time zone as a fallback.
 
 ## 1.0 release candidate QA
 

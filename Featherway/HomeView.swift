@@ -38,6 +38,7 @@ struct HomeView: View {
     @State private var draftCourse = ""
     @State private var selectedRoundCourse: String?
     @State private var selectedCourseLocation: CLLocation?
+    @State private var selectedCourseTimeZone: TimeZone?
     @State private var recordRoundWeather = true
     @State private var weatherTask: Task<Void, Never>?
     @State private var weatherUnavailable = false
@@ -368,6 +369,7 @@ struct HomeView: View {
         draftCourse = round?.course ?? ""
         selectedRoundCourse = nil
         selectedCourseLocation = nil
+        selectedCourseTimeZone = nil
         recordRoundWeather = true
         roundNotes = ""
         roundScore = ""
@@ -548,7 +550,7 @@ struct HomeView: View {
                 Section {
                     Toggle("Save starting weather", isOn: $recordRoundWeather)
                 } footer: {
-                    Text("Uses the selected course’s approximate location to look up nearby U.S. weather.")
+                    Text("Uses the selected course’s location for nearby U.S. weather and estimated daylight times.")
                 }
             }
             Section("Round length") {
@@ -599,8 +601,10 @@ struct HomeView: View {
                         .foregroundStyle(Palette.sage)
                     Divider()
                     RoundScoreSummary(scorecard: active.scorecard)
-                    if let weather = active.weather {
+                    if active.weather != nil || active.daylight != nil {
                         Divider()
+                    }
+                    if let weather = active.weather {
                         RoundWeatherDetails(weather: weather)
                     } else if weatherTask != nil {
                         ProgressView("Checking starting weather…")
@@ -608,6 +612,9 @@ struct HomeView: View {
                         Text("Starting weather unavailable")
                             .font(.footnote)
                             .foregroundStyle(Palette.sage)
+                    }
+                    if let daylight = active.daylight {
+                        RoundDaylightDetails(daylight: daylight)
                     }
                 }
                 .padding(16)
@@ -696,6 +703,7 @@ struct HomeView: View {
                         draftCourse = selectedRoundCourse
                         self.selectedRoundCourse = nil
                         selectedCourseLocation = nil
+                        selectedCourseTimeZone = nil
                         roundCourseFieldFocused = true
                     }
                     .buttonStyle(.borderless)
@@ -748,7 +756,9 @@ struct HomeView: View {
                 }
                 if !courseLookup.courses.isEmpty {
                     ForEach(courseLookup.courses) { course in
-                        Button { chooseRoundCourse(course.name, location: course.location) } label: {
+                        Button {
+                            chooseRoundCourse(course.name, location: course.location, timeZone: course.timeZone)
+                        } label: {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(verbatim: course.name)
                                 if !course.area.isEmpty {
@@ -788,10 +798,11 @@ struct HomeView: View {
         courseLookup.findCourses(named: draftCourse)
     }
 
-    private func chooseRoundCourse(_ course: String, location: CLLocation? = nil) {
+    private func chooseRoundCourse(_ course: String, location: CLLocation? = nil, timeZone: TimeZone? = nil) {
         roundCourseFieldFocused = false
         selectedRoundCourse = course
         selectedCourseLocation = location
+        selectedCourseTimeZone = timeZone
         draftCourse = course
         courseLookup.reset()
     }
@@ -809,12 +820,17 @@ struct HomeView: View {
             scorecard = RoundScorecard(length: draftRoundLength, isBackNine: draftBackNine, teeID: teeID)
         }
         let isNew = round == nil
-        guard let saved = ActiveRound(course: updated.course, lastSavedHole: sameCourse ? round?.lastSavedHole : nil,
+        guard var saved = ActiveRound(course: updated.course, lastSavedHole: sameCourse ? round?.lastSavedHole : nil,
                                       id: round?.id ?? updated.id, startedAt: round?.startedAt ?? updated.startedAt,
-                                      scorecard: scorecard, weather: sameCourse ? round?.weather : nil) else { return }
+                                      scorecard: scorecard, weather: sameCourse ? round?.weather : nil,
+                                      daylight: sameCourse ? round?.daylight : nil) else { return }
+        let weatherLocation = isNew && recordRoundWeather ? selectedCourseLocation : nil
+        if let weatherLocation, let selectedCourseTimeZone {
+            saved.daylight = RoundDaylight.estimate(for: saved.startedAt, at: weatherLocation, timeZone: selectedCourseTimeZone)
+        }
         setRound(saved)
-        if isNew, recordRoundWeather, let selectedCourseLocation {
-            fetchRoundWeather(for: saved, at: selectedCourseLocation)
+        if let weatherLocation {
+            fetchRoundWeather(for: saved, at: weatherLocation)
         }
     }
 
@@ -833,12 +849,13 @@ struct HomeView: View {
             guard !Task.isCancelled, var current = round,
                   current.id == active.id, current.courseKey == active.courseKey else { return }
             weatherTask = nil
-            weatherUnavailable = snapshot == nil
-            if let snapshot {
-                current.weather = snapshot
-                ActiveRound.store(current)
-                round = current
+            weatherUnavailable = snapshot?.weather == nil
+            if current.daylight == nil, let timeZone = snapshot?.timeZone {
+                current.daylight = RoundDaylight.estimate(for: current.startedAt, at: location, timeZone: timeZone)
             }
+            current.weather = snapshot?.weather
+            ActiveRound.store(current)
+            round = current
         }
     }
 
@@ -1183,6 +1200,11 @@ struct HomeView: View {
             if let weather = entry.weather {
                 Section("Starting Weather") {
                     RoundWeatherDetails(weather: weather)
+                }
+            }
+            if let daylight = entry.daylight {
+                Section("Daylight") {
+                    RoundDaylightDetails(daylight: daylight)
                 }
             }
             Section("Sightings") {
@@ -1984,14 +2006,45 @@ private struct RoundWeatherDetails: View {
                     .formatted(.measurement(width: .abbreviated, usage: .weather, numberFormatStyle: .number.precision(.fractionLength(0)))))
             }
             if let wind = weather.windKilometersPerHour {
-                LabeledContent("Wind", value: Measurement(value: wind, unit: UnitSpeed.kilometersPerHour)
-                    .formatted(.measurement(width: .abbreviated, usage: .general, numberFormatStyle: .number.precision(.fractionLength(0)))))
+                if wind == 0 {
+                    LabeledContent("Wind", value: "Calm")
+                } else {
+                    let speed = Measurement(value: wind, unit: UnitSpeed.kilometersPerHour)
+                        .formatted(.measurement(width: .abbreviated, usage: .general, numberFormatStyle: .number.precision(.fractionLength(0))))
+                    if let direction = weather.windCompassPoint {
+                        LabeledContent("Wind", value: "\(direction) · \(speed)")
+                    } else {
+                        LabeledContent("Wind", value: speed)
+                    }
+                }
             }
             Text("Observed \(weather.observedAt.formatted(date: .abbreviated, time: .shortened)) · NWS \(weather.station)")
                 .font(.footnote)
                 .foregroundStyle(HomeView.Palette.sage)
         }
         .font(.subheadline)
+    }
+}
+
+private struct RoundDaylightDetails: View {
+    let daylight: RoundDaylight
+
+    var body: some View {
+        if let timeZone = TimeZone(identifier: daylight.timeZoneIdentifier) {
+            let time = Date.FormatStyle(date: .omitted, time: .shortened, timeZone: timeZone)
+            VStack(alignment: .leading, spacing: 6) {
+                if let sunrise = daylight.sunrise {
+                    LabeledContent("Sunrise", value: sunrise.formatted(time))
+                }
+                if let sunset = daylight.sunset {
+                    LabeledContent("Sunset", value: sunset.formatted(time))
+                }
+                Text("Estimated · Course local time")
+                    .font(.footnote)
+                    .foregroundStyle(HomeView.Palette.sage)
+            }
+            .font(.subheadline)
+        }
     }
 }
 
@@ -2205,6 +2258,7 @@ private final class CourseLookup: NSObject, ObservableObject, @preconcurrency CL
         let name: String
         let area: String
         let location: CLLocation?
+        let timeZone: TimeZone?
     }
 
     @Published private(set) var courses: [Result] = []
@@ -2368,7 +2422,7 @@ private final class CourseLookup: NSObject, ObservableObject, @preconcurrency CL
             let area = [place.locality, place.administrativeArea].compactMap { $0 }.joined(separator: ", ")
             let key = SightingLocation.courseKey(for: name + "|" + area)
             guard seen.insert(key).inserted else { return nil }
-            return Result(name: name, area: area, location: place.location)
+            return Result(name: name, area: area, location: place.location, timeZone: place.timeZone)
         }
         showResults(Array(results.prefix(8)))
     }
