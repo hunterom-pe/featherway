@@ -1733,8 +1733,8 @@ struct HomeView: View {
     private var hero: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("YOUR COMPANION ON THE COURSE")
-                .font(.subheadline.weight(.medium))
-                .tracking(2.4)
+                .font(.footnote.weight(.medium))
+                .tracking(2)
 
             Rectangle()
                 .fill(Palette.copper)
@@ -1742,7 +1742,7 @@ struct HomeView: View {
                 .accessibilityHidden(true)
 
             Text("A little more to discover out here.")
-                .font(.system(.largeTitle, design: .serif).weight(.medium))
+                .font(.system(.title, design: .serif).weight(.medium))
                 .accessibilityAddTraits(.isHeader)
         }
         .foregroundStyle(Palette.ivory)
@@ -1763,8 +1763,8 @@ struct HomeView: View {
                             LinearGradient(
                                 stops: [
                                     .init(color: .clear, location: 0),
-                                    .init(color: .black.opacity(0.25), location: 0.38),
-                                    .init(color: .black, location: 0.70)
+                                    .init(color: .black.opacity(0.25), location: 0.19),
+                                    .init(color: .black, location: 0.35)
                                 ],
                                 startPoint: .top,
                                 endPoint: .bottom
