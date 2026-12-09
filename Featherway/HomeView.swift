@@ -2369,20 +2369,13 @@ private final class CourseLookup: NSObject, ObservableObject, @preconcurrency CL
             finish(message: "Couldn’t get your location. Try again or enter the course name.")
             return
         }
-        let search: MKLocalSearch
-        if #available(iOS 18.0, *) {
-            let request = MKLocalPointsOfInterestRequest(center: location.coordinate, radius: radius)
-            request.pointOfInterestFilter = MKPointOfInterestFilter(including: [.golf])
-            search = MKLocalSearch(request: request)
-        } else {
-            let request = MKLocalSearch.Request()
-            request.naturalLanguageQuery = "Golf course"
-            request.resultTypes = .pointOfInterest
-            request.region = MKCoordinateRegion(center: location.coordinate,
-                                                latitudinalMeters: radius * 2, longitudinalMeters: radius * 2)
-            search = MKLocalSearch(request: request)
-        }
-        startSearch(search, near: location)
+        // MapKit caps nearby point-of-interest requests below our course radius.
+        let request = MKLocalSearch.Request()
+        request.naturalLanguageQuery = "Golf course"
+        request.resultTypes = .pointOfInterest
+        request.region = MKCoordinateRegion(center: location.coordinate,
+                                            latitudinalMeters: radius * 2, longitudinalMeters: radius * 2)
+        startSearch(MKLocalSearch(request: request), near: location)
     }
 
     private func startSearch(_ search: MKLocalSearch, near location: CLLocation? = nil) {

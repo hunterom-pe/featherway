@@ -12,6 +12,8 @@ The approved design references are in `references/`. The home mockup drives the 
 
 ## 1.5 weather and daylight QA
 
+- With location permission on, tap **Find Nearby** from a spot where the nearest golf course is more than 2 km away. Check that courses within 25 km appear nearest first and that searching by name still works.
+
 - Search for a course by name and choose an Apple Maps result. Leave **Save starting weather** on and start the round. In Current Round, verify sunrise and sunset in the course’s local time. Wind direction appears when the NWS station reports it. Calm or a reading with no direction should still display correctly.
 - Finish the round, switch on airplane mode, and reopen it in Journal. Compare the weather and daylight to what you saw in Current Round. Open an older Journal entry to check that its original weather still appears.
 - Start a manual round, or start a round after turning off **Save starting weather**, and check that scoring, sightings, and saving still work. Switching the course during an active round clears the original course’s weather and daylight.
