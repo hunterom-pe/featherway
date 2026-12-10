@@ -10,6 +10,22 @@ Featherway is a native SwiftUI birdwatching app for golfers. On an iPhone runnin
 
 The approved design references are in `references/`. The home mockup drives the layout, and the Great Blue Heron sighting mockup informs the visual style. The app bundles cropped artwork and a heron mark derived from the home mockup. **Spot a Bird** and **Import photo** sit above the round card. Home shows an Arizona starter guide with three field photos until the first save, then previews up to three recent sightings. Round records live in **Journal**, and backup and beta feedback are in **Settings**.
 
+## 2.0 Arizona expansion QA
+
+Run build 67 on an iPhone, then turn on airplane mode.
+
+1. In **My Birds → Discover Birds**, switch through **Northern Arizona (Flagstaff)**, **Prescott Area**, and **Southern Arizona (Tucson)**. For each region, switch between **Winter** and **Spring & summer**, and check that the seasonal birds and field marks change. Close and reopen the guide to check that it remembers the chosen region.
+2. In **Home → Start a Round**, type one of the course names below and tap **Use entered course**. Pick the listed tee and open the scorecard. Try the other two courses, including a back-nine round. The scorecard footer credits the published course card.
+3. Enter a score and finish one round. Reopen it in **Journal** and verify the tee, hole par, and yardage. Start a round at an unlisted course and confirm you can still enter strokes manually.
+
+| Course | Tee | Hole 1 | Hole 10 |
+| --- | --- | --- | --- |
+| [Flagstaff Ranch Golf Club](https://www.flagstaffranch.com/files/FSR-SC%202024.pdf#page=2) | Blue | Par 4 · 433 yd | Par 4 · 420 yd |
+| [Prescott Golf Club](https://www.prescottgolfclub.com/wp-content/uploads/sites/8834/2023/04/prescott-scorecard.pdf#page=2) | White | Par 4 · 336 yd | Par 4 · 338 yd |
+| [Tucson Country Club](https://www.tucsoncountryclub.com/files/Scorecard%202024.pdf#page=2) | Red | Par 5 · 442 yd | Par 5 · 402 yd |
+
+The starter guides and scorecard numbers are bundled for offline use. Opening the external references requires a connection.
+
 ## 1.5 Home bird guide QA
 
 - In a fresh install, open Home offline and find **Birds to Look For**. Check all three photographs and open each tile to verify the matching field tip and regional guide.
@@ -60,7 +76,7 @@ Champions uses the standard Black, Blue, White and Red yardages from the publish
 
 - In airplane mode, start a round and type **TPC Scottsdale**. Tap **TPC Scottsdale Stadium Course**, choose **Championship**, and start a back-nine round. Open Scorecard and confirm hole 10 shows **Par 4 · 428 yd** and hole 18 shows **Par 4 · 442 yd**. Save a score and reopen the app to check the tee and score are retained. End the round and verify them in Journal.
 - Try **Manual scoring** on Stadium and enter **TPC Scottsdale Champions Course** as a separate round. Scoring should work with plain hole numbers in both cases. Changing an active round to another course should clear the Stadium tee and keep strokes already entered.
-- The course catalog is bundled as `Featherway/CourseScorecards.json`. Scorecards with tee details give source credit, link to the Open Database License, and can share the bundled data. Keep shipped tee IDs resolvable for saved rounds when updating the catalog.
+- The course catalog is bundled as `Featherway/CourseScorecards.json`. Scorecards with tee details link to their data source. Cards sourced from OpenGolfAPI also link to the Open Database License and offer a data export. Keep shipped tee IDs resolvable for saved rounds when updating the catalog.
 
 - Fully close Featherway and reopen it. Check the green launch screen and centered ivory logo and name, then open Spot a Bird. Switch away and back and confirm the intro does not replay.
 

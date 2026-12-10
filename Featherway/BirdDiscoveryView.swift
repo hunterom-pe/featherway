@@ -23,6 +23,9 @@ enum BirdGuideSeason: CaseIterable, Identifiable {
 
 enum BirdGuideRegion: String, CaseIterable, Identifiable {
     case centralArizona
+    case northernArizona
+    case prescottArea
+    case southernArizona
     case pugetSound
     case centralFlorida
 
@@ -31,6 +34,9 @@ enum BirdGuideRegion: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .centralArizona: "Central Arizona"
+        case .northernArizona: "Northern Arizona (Flagstaff)"
+        case .prescottArea: "Prescott Area"
+        case .southernArizona: "Southern Arizona (Tucson)"
         case .pugetSound: "Puget Sound"
         case .centralFlorida: "Central Florida"
         }
@@ -39,6 +45,9 @@ enum BirdGuideRegion: String, CaseIterable, Identifiable {
     var habitat: String {
         switch self {
         case .centralArizona: "Phoenix-area desert edges, trees, and ponds."
+        case .northernArizona: "Flagstaff-area pine forests, meadows, and high-country lakes."
+        case .prescottArea: "Prescott-area oak and pine woods, creeks, and lakes."
+        case .southernArizona: "Tucson-area desert washes, saguaros, and wetlands."
         case .pugetSound: "Seattle-area wooded edges, lawns, and shorelines."
         case .centralFlorida: "Inland Florida ponds, marshes, and lawns."
         }
@@ -53,6 +62,21 @@ enum BirdGuideRegion: String, CaseIterable, Identifiable {
                 ("Audubon · American Wigeon", URL(string: "https://www.audubon.org/field-guide/bird/american-wigeon")!),
                 ("Arizona Game & Fish · Robbins Butte", URL(string: "https://www.azgfd.com/location/robbins-butte-wildlife-area/")!),
                 ("Audubon · Ash-throated Flycatcher", URL(string: "https://www.audubon.org/field-guide/bird/ash-throated-flycatcher")!)
+            ]
+        case .northernArizona:
+            [
+                ("Northern Arizona Audubon · Flagstaff Arboretum bird checklist", URL(string: "https://thearb.org/wp-content/uploads/2024/03/Arboretum-bird-list.pdf")!),
+                ("Audubon · Birding in Arizona", URL(string: "https://www.audubon.org/magazine/birding-arizona")!)
+            ]
+        case .prescottArea:
+            [
+                ("City of Prescott · Birdwatching", URL(string: "https://prescott-az.gov/rec-services/recreation-areas-prescott/lakes/birdwatching/")!),
+                ("Audubon · Birding in Arizona", URL(string: "https://www.audubon.org/magazine/birding-arizona")!)
+            ]
+        case .southernArizona:
+            [
+                ("Tucson Bird Alliance · Sweetwater Wetlands", URL(string: "https://tucsonbirds.org/sweetwater-wetlands/")!),
+                ("Tucson Bird Alliance · Birds of Southeast Arizona", URL(string: "https://tucsonbirds.org/meet-your-birds/")!)
             ]
         case .pugetSound:
             [
@@ -79,6 +103,30 @@ enum BirdGuideRegion: String, CaseIterable, Identifiable {
                 GuideBird("Gambel’s Quail", "Watch the edges of desert landscaping for a group of birds with curled head plumes."),
                 GuideBird("Great Blue Heron", "Scan pond edges for a tall gray-blue bird with a long neck and a pointed bill."),
                 GuideBird("Greater Roadrunner", "Look for a long tail and a raised crest as it runs across open ground.")
+            ]
+        case .northernArizona:
+            [
+                GuideBird("Common Raven", "Watch for a large black bird with a heavy bill and a wedge-shaped tail in flight."),
+                GuideBird("Mountain Chickadee", "Check pine branches for a small bird with a black cap and a white eyebrow."),
+                GuideBird("Northern Flicker", "Look for a spotted woodpecker feeding on the ground. Western birds flash orange-red under the wings."),
+                GuideBird("Pygmy Nuthatch", "Watch pine trunks and branches for a tiny bird with a brown-gray cap and a short tail."),
+                GuideBird("Steller’s Jay", "Look near conifers for a deep-blue jay with a dark, upright crest.")
+            ]
+        case .prescottArea:
+            [
+                GuideBird("Acorn Woodpecker", "Check oak and pine trunks for a red crown, a pale face, and branches peppered with stored acorns."),
+                GuideBird("Bridled Titmouse", "Look in oak foliage for a small gray bird with a crest and a bold black-and-white face."),
+                GuideBird("Great Blue Heron", "Scan lake edges for a tall gray-blue bird with a long neck and dagger-shaped bill."),
+                GuideBird("Pygmy Nuthatch", "Watch for small, active groups moving along pine limbs and trunks."),
+                GuideBird("Spotted Towhee", "Watch under brush for rusty sides, white spots on dark wings, and a red eye on adults.")
+            ]
+        case .southernArizona:
+            [
+                GuideBird("Abert’s Towhee", "Check the ground below dense shrubs for a plain brown bird with a dark patch at the base of its bill."),
+                GuideBird("Cactus Wren", "Look for a bold white eyebrow and a spotted breast on a wren perched above cactus or thorny shrubs."),
+                GuideBird("Gambel’s Quail", "Watch desert edges for groups running between shrubs. Both sexes have a curved head plume."),
+                GuideBird("Gila Woodpecker", "Scan saguaros for a tan-headed woodpecker with black-and-white bars across its back."),
+                GuideBird("Vermilion Flycatcher", "Watch exposed perches near open ground and water. Males have a bright red crown and underside.")
             ]
         case .pugetSound:
             [
@@ -110,6 +158,36 @@ enum BirdGuideRegion: String, CaseIterable, Identifiable {
             [
                 GuideBird("Ash-throated Flycatcher", "Watch open perches on desert trees. Look for a pale gray throat, a faint yellow belly, and rusty edging on the wings."),
                 GuideBird("White-winged Dove", "Check trees and open ground. In flight, broad white stripes stand out against the darker outer wings.")
+            ]
+        case (.northernArizona, .winter):
+            [
+                GuideBird("Dark-eyed Junco", "Look for small flocks feeding on the ground. White outer tail feathers flash when they take flight."),
+                GuideBird("Bald Eagle", "Scan open water and nearby tall trees. Adults have a white head and tail.")
+            ]
+        case (.northernArizona, .springAndSummer):
+            [
+                GuideBird("Broad-tailed Hummingbird", "Check flowering meadows and woodland edges. Males can make a sharp metallic trill in flight."),
+                GuideBird("Violet-green Swallow", "Scan above open ground and water for swallows with white cheeks and white patches at the sides of the rump.")
+            ]
+        case (.prescottArea, .winter):
+            [
+                GuideBird("Northern Pintail", "Scan lake shallows for slender ducks. Males show a long pointed tail and white running up the side of the neck."),
+                GuideBird("Northern Shoveler", "Look for a large, spatula-shaped bill on ducks sweeping the water surface.")
+            ]
+        case (.prescottArea, .springAndSummer):
+            [
+                GuideBird("Bullock’s Oriole", "Scan cottonwood crowns. Adult males have an orange face, a black line through the eye, and a white wing patch."),
+                GuideBird("Yellow Warbler", "Watch willows and cottonwoods near water for a small yellow bird. Males often show fine rusty streaks on the breast.")
+            ]
+        case (.southernArizona, .winter):
+            [
+                GuideBird("American Wigeon", "Scan open ponds for dabbling ducks. Males often show a pale crown and a green patch behind the eye."),
+                GuideBird("Northern Shoveler", "Look for a broad, flat bill as these ducks feed near the surface of ponds.")
+            ]
+        case (.southernArizona, .springAndSummer):
+            [
+                GuideBird("Black-chinned Hummingbird", "Watch flowering shrubs and exposed perches. In good light, males show a narrow purple band below a dark throat."),
+                GuideBird("Lucy’s Warbler", "Check mesquite and streamside trees for a small gray warbler. A quick view of the rusty rump can help identify it.")
             ]
         case (.pugetSound, .winter):
             [

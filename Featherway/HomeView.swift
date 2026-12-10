@@ -1284,8 +1284,8 @@ struct HomeView: View {
                     Text("Scorecard")
                 } footer: {
                     Text(scorecard.roundLabel)
-                    if scorecard.tee != nil {
-                        ScorecardDataCredit()
+                    if let courseScorecard = scorecard.courseScorecard {
+                        ScorecardDataCredit(card: courseScorecard)
                     }
                 }
             }
@@ -2185,14 +2185,16 @@ private struct ScorecardHoleLabel: View {
 }
 
 private struct ScorecardDataCredit: View {
+    let card: CourseScorecard
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Link("© OpenStreetMap contributors (ODbL 1.0) via OpenGolfAPI",
-                 destination: URL(string: "https://opengolfapi.org/attribution")!)
-            Link("Open Database License",
-                 destination: URL(string: "https://opendatacommons.org/licenses/odbl/1-0/")!)
-            if let data = CourseScorecard.resourceURL {
-                ShareLink(item: data) { Text("Share scorecard source data") }
+            Link(card.attribution, destination: card.source)
+            if let license = card.license {
+                Link("Open Database License", destination: license)
+                if let data = CourseScorecard.resourceURL {
+                    ShareLink(item: data) { Text("Share scorecard source data") }
+                }
             }
         }
     }
@@ -2235,8 +2237,8 @@ private struct RoundScorecardEditor: View {
                 }
             } footer: {
                 Text("Leave any hole blank to skip it.")
-                if scorecard.tee != nil {
-                    ScorecardDataCredit()
+                if let courseScorecard = scorecard.courseScorecard {
+                    ScorecardDataCredit(card: courseScorecard)
                 }
             }
         }

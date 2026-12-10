@@ -47,6 +47,9 @@ struct CourseScorecard: Decodable, Identifiable {
     }
 
     let courseName: String
+    let attribution: String
+    let source: URL
+    let license: URL?
     let aliases: [String]
     let pars: [Int]
     let tees: [Tee]
@@ -119,6 +122,7 @@ struct RoundScorecard: Codable {
         return nil
     }
 
+    var courseScorecard: CourseScorecard? { sourceTee?.card }
     var tee: CourseScorecard.Tee? { sourceTee?.tee }
 
     func holeDetails(_ hole: Int) -> (par: Int, yards: Int)? {
