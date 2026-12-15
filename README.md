@@ -1,4 +1,6 @@
-# Featherway 1.5 Development
+# Featherway 2.0 Development
+
+Build 76 is the personal-journal TestFlight candidate. See [release checks](Release.md), [tester notes](TestFlight.md) and the [development-only community pilot](Community.md).
 
 Featherway is a native SwiftUI birdwatching app for golfers. On an iPhone running iOS 17 or later, Spot a Bird opens the native still camera. Use Photo opens a preview with optional bird name, golf course and hole number. Save Sighting keeps the photo in Featherway’s private collection on the iPhone. Discard Photo returns home.
 
