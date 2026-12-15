@@ -22,7 +22,7 @@ The guide uses sightings saved on the device. Community reports are a separate p
 
 ## 2.0 What’s New QA
 
-Run build 69 over an existing install that has opened Featherway before. The first launch should show the splash followed by **What’s New in 2.0**, with the Arizona guides, scorecards, and Free Roam. Dismiss with **Continue**, then close and relaunch to confirm it stays dismissed. Use a fresh simulator install to check the first-time greeting and swipe-to-dismiss behavior.
+Run build 75 over an existing install that has opened Featherway before. The first launch should show the splash followed by **What’s New in 2.0**, with the Arizona guides, scorecards, Course Wildlife Guide, and Free Roam. Dismiss with **Continue**, then close and relaunch to confirm it stays dismissed. In Settings → About Featherway, verify the installed version matches Beta Feedback and open What’s New in 2.0 twice. Continue should return to Settings without changing the launch preference. Use a fresh simulator install to check the first-time greeting and swipe-to-dismiss behavior.
 
 ## 2.0 Free Roam QA
 

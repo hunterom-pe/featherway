@@ -71,7 +71,7 @@ private struct FeatherwayRootView: View {
     }
 }
 
-private struct WhatsNewView: View {
+struct WhatsNewView: View {
     @Environment(\.dismiss) private var dismiss
     let returningUser: Bool
 
@@ -87,6 +87,8 @@ private struct WhatsNewView: View {
                         detail: "Explore seasonal field guides for Flagstaff, Prescott, and Tucson in My Birds.")
                 feature("New Arizona scorecards", icon: "flag",
                         detail: "See par and tee yardage offline at Flagstaff Ranch, Prescott Golf Club, and Tucson Country Club.")
+                feature("Course Wildlife Guide", icon: "leaf",
+                        detail: "Open a course in Journal → Course Passport to see the birds you’ve spotted there, even offline.")
                 feature("Free Roam", icon: "binoculars",
                         detail: "Save birds you spot away from the course in Journal → Free Roam.")
                 Button {

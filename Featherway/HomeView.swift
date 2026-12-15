@@ -25,6 +25,7 @@ struct HomeView: View {
     @State private var showingRound = false
     @State private var confirmingRoundDiscard = false
     @State private var showingSettings = false
+    @State private var replayingWhatsNew = false
     @State private var settingsAction: SettingsAction?
     @State private var showingScorecard = false
     @State private var roundNotes = ""
@@ -392,12 +393,15 @@ struct HomeView: View {
                     Button("Restore Backup", systemImage: "square.and.arrow.down") { closeSettings(for: .restore) }
                 }
                 Section {
+                    Button("What’s New in 2.0", systemImage: "sparkles") { replayingWhatsNew = true }
                     Button("Beta Feedback", systemImage: "bubble.left") { closeSettings(for: .feedback) }
-                }
-                Section {
                     NavigationLink("Photo Credits") {
                         HomePhotoCredits()
                     }
+                } header: {
+                    Text("About Featherway")
+                } footer: {
+                    Text(verbatim: versionLine)
                 }
                 Section("Legal") {
                     NavigationLink("Privacy Policy") {
@@ -410,6 +414,9 @@ struct HomeView: View {
             }
             .scrollContentBackground(.hidden)
             .background(Palette.ivory)
+            .sheet(isPresented: $replayingWhatsNew) {
+                WhatsNewView(returningUser: true)
+            }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -491,10 +498,13 @@ struct HomeView: View {
         }
     }
 
-    private var feedbackSheet: some View {
+    private var versionLine: String {
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "Unknown"
         let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "Unknown"
-        let versionLine = "Featherway \(version) (build \(build))"
+        return "Featherway \(version) (build \(build))"
+    }
+
+    private var feedbackSheet: some View {
         let message = feedback.trimmingCharacters(in: .whitespacesAndNewlines)
         return NavigationStack {
             Form {
