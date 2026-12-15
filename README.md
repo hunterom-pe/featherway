@@ -239,3 +239,7 @@ The field beta is complete and the V0.0.56 splash passed iPhone QA.
 5. **Prepare the release candidate.** Check upgrades from the external beta, backup and restore, offline use, and the combined round, sighting, and journal flow before submitting 1.0.
 
 Recommend GPT-6.2 Astra with High effort for provider selection and GPT-6.2 Sol with Medium effort for the implementation milestones. Revisit the recommendation before starting each milestone.
+
+## 2.0 community sightings
+
+See [Community.md](Community.md) for local preview QA and CloudKit activation.

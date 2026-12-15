@@ -17,3 +17,5 @@
 - Codex and Claude Code use this same folder and repository sequentially. Check `git status --short --branch` before editing. Preserve existing changes and ask the user who owns any overlapping unfinished work before touching it.
 - At handoff, share the branch and last commit, what changed, build and QA results, and open issues. Bundle related changes that the user can test in one on-device workflow. Give the bundle one QA checklist and one approval point. Commit the work locally for QA. The user’s word “good” means approve and continue. Once the user approves a milestone, push its commit to GitHub before starting the next milestone.
 - Claude Code can take a bounded architecture review or difficult debugging task when the user requests a handoff. Start with review when possible and return findings before either tool resumes edits.
+
+- For every handoff recommend a GPT model and effort for the next milestone. Build 71 adds a Debug community preview. Keep live sharing off until the CloudKit and moderation checks in Community.md pass.

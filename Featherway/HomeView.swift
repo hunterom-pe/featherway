@@ -1250,6 +1250,16 @@ struct HomeView: View {
             } footer: {
                 Text("Based on named sightings you’ve saved at this course.")
             }
+            if let card = CourseScorecard.matching(course) {
+                CommunitySightings(course: card.courseName) {
+                    birds.flatMap { bird in
+                        bird.photos.compactMap { photo in
+                            CommunityObservation.make(course: card.courseName, bird: bird.name, date: sightingDate(photo))
+                        }
+                    }
+                }
+                .id(card.id)
+            }
         }
         .scrollContentBackground(.hidden)
         .background(Palette.ivory)
