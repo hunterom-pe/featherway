@@ -12,6 +12,9 @@ struct FeatherwayApp: App {
 
 private struct FeatherwayRootView: View {
     @State private var showingIntro = true
+    @State private var showingWhatsNew = false
+    @AppStorage("hasSeenWhatsNew20") private var hasSeenWhatsNew = false
+    private let returningUser = HomeCoursePhoto.hasLaunchedBefore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -49,9 +52,64 @@ private struct FeatherwayRootView: View {
             }
         }
         .statusBarHidden(showingIntro)
+        .onChange(of: showingIntro) { _, showingIntro in
+            if !showingIntro, !hasSeenWhatsNew,
+               Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String == "2.0" {
+                showingWhatsNew = true
+            }
+        }
+        .sheet(isPresented: $showingWhatsNew, onDismiss: { hasSeenWhatsNew = true }) {
+            WhatsNewView(returningUser: returningUser)
+        }
     }
 }
 
+private struct WhatsNewView: View {
+    @Environment(\.dismiss) private var dismiss
+    let returningUser: Bool
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                Text("What’s New in 2.0")
+                    .font(.system(.largeTitle, design: .serif).weight(.semibold))
+                    .accessibilityAddTraits(.isHeader)
+                Text(returningUser ? "Thanks for updating Featherway!" : "Welcome to Featherway!")
+                    .font(.headline)
+                feature("More Arizona bird guides", icon: "bird",
+                        detail: "Explore seasonal field guides for Flagstaff, Prescott, and Tucson in My Birds.")
+                feature("New Arizona scorecards", icon: "flag",
+                        detail: "See par and tee yardage offline at Flagstaff Ranch, Prescott Golf Club, and Tucson Country Club.")
+                feature("Free Roam", icon: "binoculars",
+                        detail: "Save birds you spot away from the course in Journal → Free Roam.")
+                Button {
+                    dismiss()
+                } label: {
+                    Text("Continue").frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.borderedProminent)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(24)
+        }
+        .foregroundStyle(HomeView.Palette.forest)
+        .background(HomeView.Palette.ivory.ignoresSafeArea())
+        .tint(HomeView.Palette.forest)
+    }
+
+    private func feature(_ title: LocalizedStringKey, icon: String, detail: LocalizedStringKey) -> some View {
+        Label {
+            VStack(alignment: .leading, spacing: 5) {
+                Text(title).font(.headline)
+                Text(detail).foregroundStyle(HomeView.Palette.sage)
+            }
+        } icon: {
+            Image(systemName: icon)
+                .accessibilityHidden(true)
+        }
+        .labelStyle(.titleAndIcon)
+    }
+}
 
 struct HomePhoto: Identifiable {
     let id: String
@@ -91,14 +149,19 @@ enum HomeCoursePhoto {
                         licenseName: "CC BY 2.5", licenseURL: URL(string: "https://creativecommons.org/licenses/by/2.5/")!)
     ]
 
-    // Lazy process-wide selection keeps relaunch behavior independent of SwiftUI view updates.
-    static let currentLaunch = advance(in: .standard)
+    private static let lastPhotoKey = "lastHomeCoursePhoto"
+    static let hasLaunchedBefore = UserDefaults.standard.string(forKey: lastPhotoKey) != nil
+
+    // Read the previous-launch marker before recording this launch’s photo.
+    static let currentLaunch: HomePhoto = {
+        _ = hasLaunchedBefore
+        return advance(in: .standard)
+    }()
 
     static func advance(in defaults: UserDefaults) -> HomePhoto {
-        let key = "lastHomeCoursePhoto"
-        let lastIndex = catalog.firstIndex { $0.id == defaults.string(forKey: key) }
+        let lastIndex = catalog.firstIndex { $0.id == defaults.string(forKey: lastPhotoKey) }
         let photo = catalog[((lastIndex ?? -1) + 1) % catalog.count]
-        defaults.set(photo.id, forKey: key)
+        defaults.set(photo.id, forKey: lastPhotoKey)
         return photo
     }
 }
