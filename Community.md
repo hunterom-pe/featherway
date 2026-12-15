@@ -1,10 +1,10 @@
-# Community sightings · 2.0 build 72
+# Community sightings · 2.0 build 73
 
 Open Journal → Course Passport → a course with a bundled scorecard → Wildlife Guide. Personal birds work offline. Manual courses without a catalog match remain personal. Viewing or refreshing the feed sends the selected course. Submissions require confirmation. Reporting sends the approved record identifier. Blocking stays on this device. A submission combines sightings of the same species in the same calendar month. The app suppresses duplicates during this visit. Moderators must check repeat submissions.
 
 ## Development QA
 
-Debug points to the live development public database. The Development footer identifies this build. Sign into iCloud, then save a Great Blue Heron at Palo Verde Golf Course. Open the guide, load the feed and confirm it does not include the private sighting. Submit from Share a sighting. Check SightingSubmission in the development console for the three expected fields plus system metadata. It must stay out of the approved feed until reviewed. Use the moderator procedure below, refresh, report the approved post and verify SightingReport. Verify blocking separately. Test airplane mode with the personal guide.
+Debug points to the live development public database. The Development footer identifies this build. Sign into iCloud, then save a Great Blue Heron at Palo Verde Golf Course. Open the guide, load the feed and confirm it does not include the private sighting. Submit from Share a sighting. Check SightingSubmission in the development console for the three expected fields plus system metadata. It must stay out of the approved feed until reviewed. Use the moderator procedure below and refresh. Block a contributor, reopen the guide and unblock them using Blocked contributors. Cancel a report and confirm the post remains visible. Send a report, verify SightingReport in Development and confirm the post stays hidden after relaunch. A failed report leaves the post available to retry. Test airplane mode with the personal guide.
 
 ## Local QA
 

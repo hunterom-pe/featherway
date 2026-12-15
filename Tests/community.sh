@@ -23,6 +23,17 @@ func check() {
         let course = card.courseName
         let samples = CommunityStore.samples(course: course)
         precondition(samples.count == 2)
+        let post = samples[0]
+        let report = CommunityFilters.report(post)
+        precondition(report.recordType == "SightingReport" && report.allKeys() == ["postID"])
+        precondition(report["postID"] as? String == post.id)
+        let saved = CommunityFilters.hiding(post.id, in: Data())
+        let repeated = CommunityFilters.hiding(post.id, in: saved)
+        precondition(CommunityFilters.hiddenIDs(repeated) == [post.id])
+        precondition(CommunityFilters.hiddenIDs(CommunityFilters.hiding("other,id", in: saved)) == [post.id, "other,id"])
+        let blocked = CommunityFilters.contributors("," + post.contributor.uuidString)
+        precondition(blocked == [post.contributor] && samples.allSatisfy { blocked.contains($0.contributor) })
+        precondition(CommunityFilters.contributors("").isEmpty)
         let item = CommunityObservation.make(course: course, bird: "  GREAT blue   heron", date: Date())!
         precondition(item == samples[0].observation)
         let record = CommunityStore.submission(item)

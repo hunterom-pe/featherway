@@ -297,7 +297,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 72;
+				CURRENT_PROJECT_VERSION = 73;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Featherway;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Featherway uses the camera to take a bird photo for you to review.";
@@ -329,7 +329,7 @@
 				DEVELOPMENT_TEAM = 5HU4WGSUWN;
 				FEATHERWAY_COMMUNITY_CONTAINER = iCloud.com.huntermade.featherway;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 72;
+				CURRENT_PROJECT_VERSION = 73;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Featherway;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Featherway uses the camera to take a bird photo for you to review.";

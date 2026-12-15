@@ -115,6 +115,26 @@ private enum CommunityStore {
     #endif
 }
 
+private enum CommunityFilters {
+    static func hiddenIDs(_ data: Data) -> Set<String> {
+        (try? JSONDecoder().decode(Set<String>.self, from: data)) ?? []
+    }
+
+    static func hiding(_ id: String, in data: Data) -> Data {
+        (try? JSONEncoder().encode(hiddenIDs(data).union([id]))) ?? data
+    }
+
+    static func contributors(_ raw: String) -> [UUID] {
+        raw.split(separator: ",").compactMap { UUID(uuidString: String($0)) }
+    }
+
+    static func report(_ post: CommunityPost) -> CKRecord {
+        let record = CKRecord(recordType: "SightingReport")
+        record["postID"] = post.id
+        return record
+    }
+}
+
 struct CommunitySightings: View {
     let course: String
     let choices: () -> [CommunityObservation]
@@ -124,15 +144,26 @@ struct CommunitySightings: View {
     @State private var message: String?
     @State private var pending: CommunityObservation?
     @State private var sent: Set<CommunityObservation> = []
-    @State private var hidden: Set<String> = []
-    @State private var previewBlocked = false
+    @State private var reportTarget: CommunityPost?
+    @State private var previewHidden = Data()
+    @State private var previewBlocked = ""
+    @AppStorage("communityHiddenReports") private var hidden = Data()
     @AppStorage("communityBlockedContributors") private var blocked = ""
 
+    private var blockedIDs: [UUID] {
+        CommunityFilters.contributors(CommunityStore.containerID == nil ? previewBlocked : blocked)
+    }
+
+    private func setBlocked(_ ids: [UUID]) {
+        let raw = ids.map(\.uuidString).joined(separator: ",")
+        if CommunityStore.containerID == nil { previewBlocked = raw }
+        else { blocked = raw }
+    }
+
     private var visible: [CommunityPost] {
-        posts.filter { post in
-            !hidden.contains(post.id) && !previewBlocked &&
-            !blocked.split(separator: ",").contains(Substring(post.contributor.uuidString))
-        }
+        let excluded = CommunityFilters.hiddenIDs(CommunityStore.containerID == nil ? previewHidden : hidden)
+        let muted = Set(blockedIDs)
+        return posts.filter { !excluded.contains($0.id) && !muted.contains($0.contributor) }
     }
 
     var body: some View {
@@ -156,11 +187,10 @@ struct CommunitySightings: View {
                         Text(post.observation.title)
                         Spacer()
                         Menu {
-                            Button("Report and hide", role: .destructive) { report(post) }
+                            Button("Report and hide", role: .destructive) { reportTarget = post }
                             Button("Block contributor", role: .destructive) {
-                                if CommunityStore.containerID == nil { previewBlocked = true }
-                                else { blocked += "," + post.contributor.uuidString }
-                                message = "Contributor blocked on this device."
+                                setBlocked(blockedIDs + [post.contributor])
+                                message = "Blocked contributor " + String(post.contributor.uuidString.prefix(8)) + " across all courses on this device."
                             }
                         } label: {
                             Image(systemName: "ellipsis.circle").frame(width: 44, height: 44)
@@ -169,6 +199,16 @@ struct CommunitySightings: View {
                     }
                 }
                 Button("Refresh sightings") { refresh() }
+            }
+            if !blockedIDs.isEmpty {
+                Menu("Blocked contributors (\(blockedIDs.count))") {
+                    ForEach(blockedIDs, id: \.self) { id in
+                        Button("Unblock contributor " + String(id.uuidString.prefix(8))) {
+                            setBlocked(blockedIDs.filter { $0 != id })
+                            message = "Contributor unblocked. Reported sightings stay hidden."
+                        }
+                    }
+                }
             }
             let items = Set(choices()).subtracting(sent).sorted {
                 $0.month == $1.month ? $0.bird < $1.bird : $0.month > $1.month
@@ -210,6 +250,16 @@ struct CommunitySightings: View {
             }
         }
         .disabled(busy)
+        .alert("Report and hide this sighting?", isPresented: Binding(
+            get: { reportTarget != nil }, set: { if !$0 { reportTarget = nil } }
+        ), presenting: reportTarget) { post in
+            Button("Report and hide", role: .destructive) { report(post) }
+            Button("Cancel", role: .cancel) {}
+        } message: { post in
+            Text(post.observation.title + "\n" + course + "\n" +
+                 (CommunityStore.containerID == nil ? "Preview only. Nothing will be sent." :
+                    "Send the post ID for review and hide this sighting on this device. Your journal stays unchanged."))
+        }
     }
 
     private func refresh() {
@@ -239,9 +289,14 @@ struct CommunitySightings: View {
     }
 
     private func report(_ post: CommunityPost) {
-        let report = CKRecord(recordType: "SightingReport")
-        report["postID"] = post.id
-        save(report, success: "Reported for review.") { hidden.insert(post.id) }
+        guard !busy else { return }
+        save(CommunityFilters.report(post), success: "Reported for review and hidden on this device.") {
+            if CommunityStore.containerID == nil {
+                previewHidden = CommunityFilters.hiding(post.id, in: previewHidden)
+            } else {
+                hidden = CommunityFilters.hiding(post.id, in: hidden)
+            }
+        }
     }
 
     private func save(_ record: CKRecord, success: String, completion: @escaping () -> Void) {

@@ -85,7 +85,10 @@ private struct WhatsNewView: View {
                 Button {
                     dismiss()
                 } label: {
-                    Text("Continue").frame(maxWidth: .infinity, minHeight: 44)
+                    Text("Continue")
+                        .font(.headline)
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .buttonStyle(.borderedProminent)
             }
