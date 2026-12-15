@@ -55,26 +55,16 @@ struct HomeView: View {
     private enum SettingsAction { case export, restore, feedback }
     @State private var captureSource: CaptureSource?
     @State private var pickedPhoto: PhotosPickerItem?
+    @State private var pickedFreeRoamPhoto: PhotosPickerItem?
     @State private var photoImportFailed = false
 
-    private enum CaptureSource: Identifiable {
-        case camera, library(UIImage)
-
-        enum ID { case camera, library }
-
-        var id: ID {
-            switch self {
-            case .camera: .camera
-            case .library: .library
-            }
-        }
-
-        var image: UIImage? {
-            if case .library(let image) = self { return image }
-            return nil
-        }
-
+    private struct CaptureSource: Identifiable {
+        let id = UUID()
+        var image: UIImage? = nil
+        var freeRoam = false
     }
+
+    private var importingPhoto: Bool { pickedPhoto != nil || pickedFreeRoamPhoto != nil }
 
     @State private var sightings: [URL] = []
     @State private var selectedBirdID: String?
@@ -188,8 +178,10 @@ struct HomeView: View {
         }
         .task { loadSightings() }
         .task(id: pickedPhoto) {
-            guard let item = pickedPhoto else { return }
-            await loadLibraryPhoto(item)
+            await loadLibraryPhoto($pickedPhoto, freeRoam: false)
+        }
+        .task(id: pickedFreeRoamPhoto) {
+            await loadLibraryPhoto($pickedFreeRoamPhoto, freeRoam: true)
         }
         .alert("Couldn’t open that photo", isPresented: $photoImportFailed) {
             Button("OK") {}
@@ -197,10 +189,11 @@ struct HomeView: View {
             Text("Try choosing the photo again.")
         }
         .fullScreenCover(item: $captureSource) { source in
-            BirdCaptureView(round: round, recentCourses: recentCourses, savedBirdNames: savedBirdNames, initialPhoto: source.image) { url in
+            BirdCaptureView(round: source.freeRoam ? nil : round, recentCourses: recentCourses,
+                            savedBirdNames: savedBirdNames, initialPhoto: source.image, freeRoam: source.freeRoam) { url in
                 let details = SightingFiles.details(for: url)
                 detailsByURL[url] = details
-                if let active = round {
+                if !source.freeRoam, let active = round {
                     let updated = active.recording(details.location)
                     if updated.lastSavedHole != active.lastSavedHole {
                         ActiveRound.store(updated)
@@ -286,7 +279,7 @@ struct HomeView: View {
 
         VStack(spacing: 2) {
             Button {
-                captureSource = .camera
+                captureSource = CaptureSource()
             } label: {
                 Label("Spot a Bird", systemImage: "camera")
                     .font(.system(.title2, design: .serif).weight(.semibold))
@@ -297,7 +290,7 @@ struct HomeView: View {
                     .contentShape(.rect(cornerRadius: 17))
             }
             .buttonStyle(.plain)
-            .disabled(pickedPhoto != nil)
+            .disabled(importingPhoto)
             libraryPicker
         }
 
@@ -446,20 +439,22 @@ struct HomeView: View {
         }
     }
 
-    private var libraryPicker: some View {
-        PhotosPicker(selection: $pickedPhoto, matching: .images, preferredItemEncoding: .compatible) {
-            Label(pickedPhoto == nil ? "Import photo" : "Opening photo…", systemImage: "photo")
+    private var libraryPicker: some View { libraryPicker(selection: $pickedPhoto) }
+
+    private func libraryPicker(selection: Binding<PhotosPickerItem?>) -> some View {
+        PhotosPicker(selection: selection, matching: .images, preferredItemEncoding: .compatible) {
+            Label(selection.wrappedValue == nil ? "Import photo" : "Opening photo…", systemImage: "photo")
                 .font(.subheadline.weight(.medium))
                 .frame(maxWidth: .infinity, minHeight: 44)
         }
-        .disabled(pickedPhoto != nil)
+        .disabled(importingPhoto)
     }
 
     private var firstSightingActions: some View {
         VStack(spacing: 4) {
-            Button("Spot a Bird", systemImage: "camera") { captureSource = .camera }
+            Button("Spot a Bird", systemImage: "camera") { captureSource = CaptureSource() }
                 .buttonStyle(.borderedProminent)
-                .disabled(pickedPhoto != nil)
+                .disabled(importingPhoto)
             libraryPicker
                 .buttonStyle(.borderless)
         }
@@ -996,6 +991,11 @@ struct HomeView: View {
 
                 Section {
                     NavigationLink {
+                        freeRoamJournal
+                    } label: {
+                        Label("Free Roam", systemImage: "binoculars")
+                    }
+                    NavigationLink {
                         passportIndex
                     } label: {
                         Label("Course Passport", systemImage: "map")
@@ -1021,6 +1021,39 @@ struct HomeView: View {
             .navigationTitle("Round Journal")
         }
         .tint(Palette.forest)
+    }
+
+    private var freeRoamJournal: some View {
+        let photos = sightings.filter { details(for: $0).isFreeRoam }
+        let days = SightingDay.groups(for: photos, calendar: .current, observedAt: sightingDate)
+        return List {
+            Section {
+                Button("Spot a Bird", systemImage: "camera") {
+                    captureSource = CaptureSource(freeRoam: true)
+                }
+                .disabled(importingPhoto)
+                libraryPicker(selection: $pickedFreeRoamPhoto)
+                    .buttonStyle(.borderless)
+            } footer: {
+                Text("Save sightings away from the course, even during an active round.")
+            }
+
+            if loadFailed {
+                Button("Couldn’t load sightings. Try again") { loadSightings() }
+            } else if photos.isEmpty {
+                Text("No Free Roam sightings yet.")
+                    .foregroundStyle(.secondary)
+            }
+
+            ForEach(days) { day in
+                Section(day.id?.formatted(date: .long, time: .omitted) ?? "Date unavailable") {
+                    journalSightings(day.photos)
+                }
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(Palette.ivory)
+        .navigationTitle("Free Roam")
     }
 
     private var passportIndex: some View {
@@ -1906,8 +1939,9 @@ struct HomeView: View {
             .accessibilityHidden(true)
     }
 
-    private func loadLibraryPhoto(_ item: PhotosPickerItem) async {
-        defer { if pickedPhoto == item { pickedPhoto = nil } }
+    private func loadLibraryPhoto(_ selection: Binding<PhotosPickerItem?>, freeRoam: Bool) async {
+        guard let item = selection.wrappedValue else { return }
+        defer { if selection.wrappedValue == item { selection.wrappedValue = nil } }
         do {
             let data = try await item.loadTransferable(type: Data.self)
             guard !Task.isCancelled else { return }
@@ -1915,7 +1949,7 @@ struct HomeView: View {
                 photoImportFailed = true
                 return
             }
-            captureSource = .library(image)
+            captureSource = CaptureSource(image: image, freeRoam: freeRoam)
         } catch {
             if !Task.isCancelled { photoImportFailed = true }
         }

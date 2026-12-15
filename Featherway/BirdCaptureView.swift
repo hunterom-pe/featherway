@@ -12,6 +12,7 @@ struct BirdCaptureView: View {
     let round: ActiveRound?
     let recentCourses: [String]
     let savedBirdNames: [String]
+    let freeRoam: Bool
     let onSave: (URL) -> Void
     @State private var course = ""
     @State private var hole: Int?
@@ -23,13 +24,15 @@ struct BirdCaptureView: View {
     @State private var showingLocation = false
     @State private var showingDetails = false
 
-    init(round: ActiveRound?, recentCourses: [String], savedBirdNames: [String], initialPhoto: UIImage?, onSave: @escaping (URL) -> Void) {
+    init(round: ActiveRound?, recentCourses: [String], savedBirdNames: [String], initialPhoto: UIImage?,
+         freeRoam: Bool, onSave: @escaping (URL) -> Void) {
         _stage = State(initialValue: initialPhoto.map(Stage.review) ?? .checking)
         _course = State(initialValue: round?.course ?? "")
         _hole = State(initialValue: round?.lastSavedHole)
         self.round = round
         self.recentCourses = recentCourses
         self.savedBirdNames = savedBirdNames
+        self.freeRoam = freeRoam
         self.onSave = onSave
     }
 
@@ -121,23 +124,25 @@ struct BirdCaptureView: View {
                         }
                     }
 
-                    reviewCard {
-                        DisclosureGroup(isExpanded: $showingLocation) {
-                            VStack(alignment: .leading, spacing: 10) {
-                                TextField("Golf course (optional)", text: $course)
-                                    .textFieldStyle(.roundedBorder)
-                                    .textInputAutocapitalization(.words)
-                                    .submitLabel(.done)
-                                RecentCourseChoices(courses: recentCourses, selection: $course)
-                                holePicker
-                                if hole != nil {
-                                    Button("Clear Hole") { hole = nil }
-                                        .frame(minHeight: 44)
+                    if !freeRoam {
+                        reviewCard {
+                            DisclosureGroup(isExpanded: $showingLocation) {
+                                VStack(alignment: .leading, spacing: 10) {
+                                    TextField("Golf course (optional)", text: $course)
+                                        .textFieldStyle(.roundedBorder)
+                                        .textInputAutocapitalization(.words)
+                                        .submitLabel(.done)
+                                    RecentCourseChoices(courses: recentCourses, selection: $course)
+                                    holePicker
+                                    if hole != nil {
+                                        Button("Clear Hole") { hole = nil }
+                                            .frame(minHeight: 44)
+                                    }
                                 }
+                                .padding(.top, 10)
+                            } label: {
+                                reviewRow("Course & Hole", detail: locationSummary, icon: "flag")
                             }
-                            .padding(.top, 10)
-                        } label: {
-                            reviewRow("Course & Hole", detail: locationSummary, icon: "flag")
                         }
                     }
 

@@ -247,6 +247,8 @@ struct SightingDetails: Codable {
     let roundID: UUID?
     let location: SightingLocation?
 
+    var isFreeRoam: Bool { location == nil && roundID == nil }
+
     func matches(_ query: String) -> Bool {
         let fields = [name ?? "Unnamed sighting", location?.course ?? ""]
         return fields.contains { field in
