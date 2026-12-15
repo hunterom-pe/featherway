@@ -1,6 +1,6 @@
 # Featherway 2.0 Development
 
-Build 76 is the personal-journal TestFlight candidate. See [release checks](Release.md), [tester notes](TestFlight.md) and the [development-only community pilot](Community.md).
+Build 77 replaces the held build 76 and includes optional community sharing for TestFlight. See [release checks](Release.md), [tester notes](TestFlight.md) and the [community testing and moderation guide](Community.md).
 
 Featherway is a native SwiftUI birdwatching app for golfers. On an iPhone running iOS 17 or later, Spot a Bird opens the native still camera. Use Photo opens a preview with optional bird name, golf course and hole number. Save Sighting keeps the photo in Featherway’s private collection on the iPhone. Discard Photo returns home.
 
@@ -244,4 +244,4 @@ Recommend GPT-6.2 Astra with High effort for provider selection and GPT-6.2 Sol 
 
 ## 2.0 community sightings
 
-See [Community.md](Community.md) for CloudKit development QA and moderation. Release builds omit community sharing.
+See [Community.md](Community.md) for the two-account test and manual review process. Debug and TestFlight use separate databases. Submitting a sighting requires confirmation and an iCloud account. The public feed shows only approved entries at courses with bundled scorecards.

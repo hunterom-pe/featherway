@@ -51,7 +51,7 @@ private struct CommunityPost: Identifiable {
 private enum CommunityStore {
     static var containerID: String? {
         guard let id = Bundle.main.object(forInfoDictionaryKey: "FeatherwayCommunityContainer") as? String,
-              id.hasPrefix("iCloud.") else { return nil }
+              id == "iCloud.com.huntermade.featherway" else { return nil }
         return id
     }
 
@@ -295,7 +295,7 @@ struct CommunitySightings: View {
                     }
                     Button("Cancel", role: .cancel) {}
                 } message: { item in
-                    Text("\(item.title)\n\(course)\nOne submission per bird, course and month per iCloud account. Only these details may appear publicly after review. Photos, holes and notes stay private.")
+                    Text("\(item.title)\n\(course)\nOne submission per bird, course and month per iCloud account. After review, these details may be public with a contributor ID for blocking. Your photo, hole and notes stay private.")
                 }
             } else if !available.isEmpty {
                 Text("All eligible sightings here have been submitted.").font(.footnote).foregroundStyle(.secondary)

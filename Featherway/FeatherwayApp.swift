@@ -88,7 +88,7 @@ struct WhatsNewView: View {
                 feature("New Arizona scorecards", icon: "flag",
                         detail: "See par and tee yardage offline at Flagstaff Ranch, Prescott Golf Club, and Tucson Country Club.")
                 feature("Course Wildlife Guide", icon: "leaf",
-                        detail: "Open a course in Journal → Course Passport to see the birds you’ve spotted there, even offline.")
+                        detail: "See your birds offline in Journal → Course Passport. At supported courses, you can also view community sightings and choose which birds to share.")
                 feature("Free Roam", icon: "binoculars",
                         detail: "Save birds you spot away from the course in Journal → Free Roam.")
                 Button {

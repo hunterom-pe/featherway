@@ -1260,7 +1260,6 @@ struct HomeView: View {
             } footer: {
                 Text("Based on named sightings you’ve saved at this course.")
             }
-            #if DEBUG
             if let card = CourseScorecard.matching(course) {
                 CommunitySightings(course: card.courseName) {
                     birds.flatMap { bird in
@@ -1271,7 +1270,6 @@ struct HomeView: View {
                 }
                 .id(card.id)
             }
-            #endif
         }
         .scrollContentBackground(.hidden)
         .background(Palette.ivory)

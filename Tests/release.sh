@@ -12,11 +12,6 @@ ditto -x -k "$1" "$scratch"
 app="$scratch/Payload/Featherway.app"
 codesign --verify --deep --strict "$app"
 codesign -d --entitlements - "$app" > "$scratch/entitlements"
-grep -q 'com.huntermade.featherway' "$scratch/entitlements"
-if grep -Ei 'icloud|ubiquity|aps-environment' "$scratch/entitlements"; then
-    echo "Unexpected cloud or push entitlement in the personal-journal beta" >&2
-    exit 1
-fi
 security cms -D -i "$app/embedded.mobileprovision" > "$scratch/profile.plist"
 python3 - "$app" "$root" "$scratch/profile.plist" "$2" <<'PY'
 from html.parser import HTMLParser
@@ -28,15 +23,39 @@ info = plistlib.loads((app / 'Info.plist').read_bytes())
 assert info['CFBundleShortVersionString'] == '2.0' and info['CFBundleVersion'] == sys.argv[4]
 assert info['UIDeviceFamily'] == [1] and info['CFBundleSupportedPlatforms'] == ['iPhoneOS']
 assert info['CFBundleIdentifier'] == 'com.huntermade.featherway'
-assert not info.get('FeatherwayCommunityContainer')
+container = 'iCloud.com.huntermade.featherway'
+assert info['FeatherwayCommunityContainer'] == container
+# codesign prints a typed dictionary for DER-only signatures on current macOS.
+signed = (profile.parent / 'entitlements').read_bytes()
+cloud = 'com.apple.developer.icloud-'
+if signed.startswith(b'[Dict]'):
+    values = {}
+    for field in signed.decode().split('[Key] ')[1:]:
+        key, body = field.split('[Value]', 1)
+        values[key.strip()] = [line.strip()[9:] for line in body.splitlines()
+                               if line.strip().startswith('[String] ')]
+    assert values[cloud + 'container-environment'] == ['Production']
+    assert values['application-identifier'] == ['5HU4WGSUWN.' + info['CFBundleIdentifier']]
+else:
+    values = plistlib.loads(signed)
+    assert values[cloud + 'container-environment'] == 'Production'
+    assert values['application-identifier'] == '5HU4WGSUWN.' + info['CFBundleIdentifier']
+assert values[cloud + 'container-identifiers'] == [container]
+assert values[cloud + 'services'] == ['CloudKit']
+assert not any('ubiquity' in key or key == 'aps-environment' for key in values)
 assert info['NSCameraUsageDescription'] and info['NSLocationWhenInUseUsageDescription']
 assert info['CFBundleIcons']['CFBundlePrimaryIcon']
 signing = plistlib.loads(profile.read_bytes())['Entitlements']
 assert signing['application-identifier'] == '5HU4WGSUWN.' + info['CFBundleIdentifier']
 assert not signing.get('get-task-allow') and signing.get('beta-reports-active')
+assert container in signing[cloud + 'container-identifiers']
+assert 'Production' in signing[cloud + 'container-environment']
+assert signing[cloud + 'services'] == '*' or 'CloudKit' in signing[cloud + 'services']
 binary = (app / info['CFBundleExecutable']).read_bytes()
-for marker in (b'FEATHERWAY_PRIVACY_CHECK', b'SightingSubmission', b'ApprovedSighting', b'SightingReport'):
-    assert marker not in binary, marker
+assert b'FEATHERWAY_PRIVACY_CHECK' not in binary
+for marker in (b'SightingSubmission', b'ApprovedSighting', b'View community sightings',
+               b'Submit for review', b'Why are you reporting this sighting?', b'Block contributor'):
+    assert marker in binary, marker
 privacy = plistlib.loads((app/'PrivacyInfo.xcprivacy').read_bytes())
 assert any(t['NSPrivacyAccessedAPIType'] == 'NSPrivacyAccessedAPICategoryUserDefaults'
            and 'CA92.1' in t['NSPrivacyAccessedAPITypeReasons'] for t in privacy['NSPrivacyAccessedAPITypes'])
@@ -57,5 +76,5 @@ for name in ('index.html','support.html','terms.html','legal.css'):
     assert page.read_bytes() == (root/'Legal'/name).read_bytes(), name
     if name.endswith('.html'): CheckLinks().feed(page.read_text())
 print('Verified distribution signature, beta profile, iPhone target, build', sys.argv[4])
-print('Verified model, scorecards, privacy manifest, legal pages and community exclusion')
+print('Verified model, scorecards, privacy manifest, legal pages and production CloudKit sharing')
 PY
