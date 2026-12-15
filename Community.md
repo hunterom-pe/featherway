@@ -1,4 +1,4 @@
-# Community sightings · 2.0 build 71
+# Community sightings · 2.0 build 72
 
 Open Journal → Course Passport → a course with a bundled scorecard → Wildlife Guide. Personal birds work offline. Manual courses without a catalog match remain personal. Only explicitly confirmed submissions use the network. Viewing the feed requests the selected course. A submission combines sightings of the same species in the same calendar month. The app suppresses duplicates during this visit. Moderators must check repeat submissions.
 
@@ -8,8 +8,8 @@ Run `bash Tests/community.sh` on macOS. In an unconfigured Debug build, preview 
 
 ## Before live testing
 
-1. In Xcode add iCloud with CloudKit to the 2.0 target and select a team-owned container. Keep the custom build setting FEATHERWAY_COMMUNITY_CONTAINER unset until access controls are verified. Then set it to that exact signed identifier for Debug only. Never set it without the matching entitlement.
-2. In the CloudKit development public database remove default permissions and configure these types. Administrator means a trusted operator in CloudKit Console. No client gets general write permission.
+1. Debug uses automatic signing with the Featherway team's container `iCloud.com.huntermade.featherway` and `Featherway/Community.entitlements`. Release has no CloudKit entitlement. Keep `FEATHERWAY_COMMUNITY_CONTAINER` unset until development access controls are verified. Then set it to the exact signed identifier for Debug only.
+2. Use [CloudKit Console](https://icloud.developer.apple.com/) → CloudKit Database → the Featherway container → Development. Inspect the existing schema before merging [the community types](CloudKit/Community.ckdb). Preserve Users, system fields and unrelated types. Validate the merged schema before saving. Inspect the resulting public database indexes and security roles against this table. No client gets general write permission. Keep tokens out of the project.
 
 | Type | Fields | Client access |
 | --- | --- | --- |

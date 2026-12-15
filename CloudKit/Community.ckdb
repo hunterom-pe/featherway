@@ -1,0 +1,28 @@
+DEFINE SCHEMA
+
+    RECORD TYPE SightingSubmission (
+        "___recordID" REFERENCE QUERYABLE,
+        "___createTime" TIMESTAMP SORTABLE,
+        course STRING,
+        bird STRING,
+        month INT64,
+        GRANT CREATE TO "_icloud",
+        GRANT READ TO "_creator"
+    );
+
+    RECORD TYPE ApprovedSighting (
+        "___recordID" REFERENCE QUERYABLE,
+        course STRING QUERYABLE,
+        bird STRING,
+        month INT64 SORTABLE,
+        contributor STRING,
+        GRANT READ TO "_world"
+    );
+
+    RECORD TYPE SightingReport (
+        "___recordID" REFERENCE QUERYABLE,
+        "___createTime" TIMESTAMP SORTABLE,
+        postID STRING QUERYABLE,
+        GRANT CREATE TO "_icloud",
+        GRANT READ TO "_creator"
+    );
