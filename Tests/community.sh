@@ -14,6 +14,9 @@ sed -n '/^struct CourseScorecard:/,/^}/p' "$1/Featherway/SightingFiles.swift"
 sed '/^struct CommunitySightings:/,$d' "$1/Featherway/CommunitySightings.swift"
 cat <<'SWIFT'
 func check() {
+    precondition(CommunityStore.failure(CKError(.notAuthenticated), sending: true).contains("Sign in"))
+    precondition(CommunityStore.failure(CKError(.networkFailure), sending: false).contains("personal guide"))
+    precondition(CommunityStore.failure(CKError(.permissionFailure), sending: true).contains("denied"))
     let cards = CourseScorecard.catalog
     precondition(cards.count >= 13)
     for card in cards {
@@ -23,6 +26,7 @@ func check() {
         let item = CommunityObservation.make(course: course, bird: "  GREAT blue   heron", date: Date())!
         precondition(item == samples[0].observation)
         let record = CommunityStore.submission(item)
+        precondition(record.recordType == "SightingSubmission")
         precondition(Set(record.allKeys()) == ["course", "bird", "month"])
         record["contributor"] = UUID().uuidString
         precondition(CommunityPost(record: record, course: course)?.observation == item)

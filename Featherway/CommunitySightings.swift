@@ -54,6 +54,27 @@ private enum CommunityStore {
         return id
     }
 
+    static func failure(_ error: Error, sending: Bool) -> String {
+        let fallback = sending ? "Couldn’t send. Please try again." : "Couldn’t load community sightings. Please try again."
+        guard let cloudError = error as? CKError else { return fallback }
+        switch cloudError.code {
+        case .notAuthenticated:
+            return "Sign in to iCloud in Settings and try again."
+        case .networkUnavailable, .networkFailure:
+            return "Community sightings need an internet connection. Your personal guide is still available."
+        case .permissionFailure:
+            return "CloudKit denied access. Check your iCloud account or contact support."
+        case .serviceUnavailable, .requestRateLimited:
+            return "Community sightings are temporarily unavailable. Try again later."
+        default:
+            #if DEBUG
+            return fallback + " (CloudKit " + String(cloudError.errorCode) + ")"
+            #else
+            return fallback
+            #endif
+        }
+    }
+
     static func fetch(course: String, container: String) async throws -> [CommunityPost] {
         let database = CKContainer(identifier: container).publicCloudDatabase
         let query = CKQuery(recordType: "ApprovedSighting", predicate: NSPredicate(format: "course == %@", course))
@@ -182,6 +203,9 @@ struct CommunitySightings: View {
             if CommunityStore.containerID == nil {
                 Text("Sample data only. Nothing is sent or published.")
             } else {
+                #if DEBUG
+                Text("Development database · Submissions go to the review queue.")
+                #endif
                 Text("Up to 50 recent reviewed sightings. Sharing and reporting use iCloud. [Contact support for help or removal](mailto:hunterom8@proton.me).")
             }
         }
@@ -204,7 +228,7 @@ struct CommunitySightings: View {
                 posts = try await CommunityStore.fetch(course: course, container: id)
                 loaded = true
             } catch {
-                message = "Couldn’t load community sightings. Check your connection and try again."
+                message = CommunityStore.failure(error, sending: false)
             }
         }
     }
@@ -237,7 +261,7 @@ struct CommunitySightings: View {
                 completion()
                 message = success
             } catch {
-                message = "Couldn’t send. Check your iCloud sign-in and connection, then try again."
+                message = CommunityStore.failure(error, sending: true)
             }
         }
     }

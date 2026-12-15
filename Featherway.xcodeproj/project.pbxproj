@@ -327,6 +327,7 @@
 				CODE_SIGN_ENTITLEMENTS = Featherway/Community.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = 5HU4WGSUWN;
+				FEATHERWAY_COMMUNITY_CONTAINER = iCloud.com.huntermade.featherway;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = 72;
 				GENERATE_INFOPLIST_FILE = YES;

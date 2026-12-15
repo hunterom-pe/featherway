@@ -242,4 +242,4 @@ Recommend GPT-6.2 Astra with High effort for provider selection and GPT-6.2 Sol 
 
 ## 2.0 community sightings
 
-See [Community.md](Community.md) for local preview QA and CloudKit activation.
+See [Community.md](Community.md) for CloudKit development QA and moderation. Release builds omit community sharing.

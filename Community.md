@@ -1,15 +1,19 @@
 # Community sightings · 2.0 build 72
 
-Open Journal → Course Passport → a course with a bundled scorecard → Wildlife Guide. Personal birds work offline. Manual courses without a catalog match remain personal. Only explicitly confirmed submissions use the network. Viewing the feed requests the selected course. A submission combines sightings of the same species in the same calendar month. The app suppresses duplicates during this visit. Moderators must check repeat submissions.
+Open Journal → Course Passport → a course with a bundled scorecard → Wildlife Guide. Personal birds work offline. Manual courses without a catalog match remain personal. Viewing or refreshing the feed sends the selected course. Submissions require confirmation. Reporting sends the approved record identifier. Blocking stays on this device. A submission combines sightings of the same species in the same calendar month. The app suppresses duplicates during this visit. Moderators must check repeat submissions.
+
+## Development QA
+
+Debug points to the live development public database. The Development footer identifies this build. Sign into iCloud, then save a Great Blue Heron at Palo Verde Golf Course. Open the guide, load the feed and confirm it does not include the private sighting. Submit from Share a sighting. Check SightingSubmission in the development console for the three expected fields plus system metadata. It must stay out of the approved feed until reviewed. Use the moderator procedure below, refresh, report the approved post and verify SightingReport. Verify blocking separately. Test airplane mode with the personal guide.
 
 ## Local QA
 
 Run `bash Tests/community.sh` on macOS. In an unconfigured Debug build, preview two fictional records from one contributor. Report one, block the other and refresh. Reopening the guide resets preview state. Save Great Blue Heron at that course, review the three shared fields, cancel, then simulate submission. Check the private photo and notes remain unchanged. An unconfigured Release build omits the section.
 
-## Before live testing
+## CloudKit and moderation
 
-1. Debug uses automatic signing with the Featherway team's container `iCloud.com.huntermade.featherway` and `Featherway/Community.entitlements`. Release has no CloudKit entitlement. Keep `FEATHERWAY_COMMUNITY_CONTAINER` unset until development access controls are verified. Then set it to the exact signed identifier for Debug only.
-2. Use [CloudKit Console](https://icloud.developer.apple.com/) → CloudKit Database → the Featherway container → Development. Inspect the existing schema before merging [the community types](CloudKit/Community.ckdb). Preserve Users, system fields and unrelated types. Validate the merged schema before saving. Inspect the resulting public database indexes and security roles against this table. No client gets general write permission. Keep tokens out of the project.
+1. Debug uses automatic signing with the Featherway team's container `iCloud.com.huntermade.featherway` and `Featherway/Community.entitlements`. Release has no CloudKit entitlement. Only Debug sets `FEATHERWAY_COMMUNITY_CONTAINER`. Clear it to return to the local preview.
+2. Use [CloudKit Console](https://icloud.developer.apple.com/) → CloudKit Database → the Featherway container → Development. Development already contains [the community types](CloudKit/Community.ckdb). Export and inspect the existing schema before merging any updates. Preserve Users, system fields and unrelated types. Validate the merged schema before saving. Inspect the resulting public database indexes and security roles against this table. No client gets general write permission. Keep tokens out of the project.
 
 | Type | Fields | Client access |
 | --- | --- | --- |
