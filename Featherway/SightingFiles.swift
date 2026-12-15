@@ -274,6 +274,13 @@ struct BirdGroup: Identifiable {
     let cover: URL
     let photos: [URL]
 
+    static func namedGroups(at course: String, sightings: [URL], details: [URL: SightingDetails]) -> [BirdGroup] {
+        let courseKey = SightingLocation.courseKey(for: course)
+        guard !courseKey.isEmpty else { return [] }
+        let photos = sightings.filter { details[$0]?.location?.courseKey == courseKey }
+        return groups(for: photos, details: details).filter { !$0.id.isEmpty }
+    }
+
     static func groups(for sightings: [URL], details: [URL: SightingDetails]) -> [BirdGroup] {
         func key(for url: URL) -> String {
             let name = details[url]?.name ?? ""

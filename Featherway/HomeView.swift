@@ -1177,6 +1177,11 @@ struct HomeView: View {
                 }
             }
             Section {
+                NavigationLink {
+                    courseWildlifeGuide(course)
+                } label: {
+                    Label("Wildlife Guide", systemImage: "binoculars")
+                }
                 Button {
                     var keys = favoriteCourseKeys
                     if isFavorite {
@@ -1211,6 +1216,87 @@ struct HomeView: View {
         .scrollContentBackground(.hidden)
         .background(Palette.ivory)
         .navigationTitle(course)
+    }
+
+    private func courseWildlifeGuide(_ course: String) -> some View {
+        let birds = BirdGroup.namedGroups(at: course, sightings: sightings, details: detailsByURL)
+        return List {
+            Section {
+                if loadFailed {
+                    Button("Couldn’t load sightings. Try again") { loadSightings() }
+                }
+                if birds.isEmpty && !loadFailed {
+                    Text("No named birds saved at this course yet.")
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(birds) { bird in
+                    NavigationLink {
+                        courseBirdSightings(bird, at: course)
+                    } label: {
+                        HStack(spacing: 12) {
+                            thumbnail(bird.cover).frame(width: 60)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(verbatim: bird.name)
+                                    .font(.headline)
+                                Text(bird.photos.count == 1 ? "1 sighting" : "\(bird.photos.count) sightings")
+                                    .font(.subheadline)
+                                    .foregroundStyle(Palette.sage)
+                            }
+                        }
+                    }
+                }
+            } header: {
+                Text(verbatim: course)
+            } footer: {
+                Text("Based on named sightings you’ve saved at this course.")
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(Palette.ivory)
+        .navigationTitle("Wildlife Guide")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func courseBirdSightings(_ bird: BirdGroup, at course: String) -> some View {
+        let photos = BirdGroup.namedGroups(at: course, sightings: sightings, details: detailsByURL)
+            .first { $0.id == bird.id }?.photos ?? []
+        let days = SightingDay.groups(for: photos, observedAt: sightingDate)
+
+        return List {
+            if days.isEmpty {
+                Text("No sightings of this bird at this course.")
+                    .foregroundStyle(.secondary)
+            }
+            ForEach(days) { day in
+                Section(day.id?.formatted(date: .long, time: .omitted) ?? "Date unavailable") {
+                    ForEach(day.photos, id: \.self) { photo in
+                        Button {
+                            openPhoto(photo)
+                        } label: {
+                            HStack(spacing: 12) {
+                                thumbnail(photo).frame(width: 60)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    if let hole = detailsByURL[photo]?.location?.hole {
+                                        Text("Hole \(hole)")
+                                    } else {
+                                        Text("View sighting")
+                                    }
+                                    if let date = sightingDate(photo) {
+                                        Text(date.formatted(date: .omitted, time: .shortened))
+                                            .font(.subheadline)
+                                            .foregroundStyle(Palette.sage)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(Palette.ivory)
+        .navigationTitle(bird.name)
+        .navigationBarTitleDisplayMode(.inline)
     }
 
     private func journalSightings(_ photos: [URL]) -> some View {

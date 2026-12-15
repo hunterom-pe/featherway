@@ -10,6 +10,16 @@ Featherway is a native SwiftUI birdwatching app for golfers. On an iPhone runnin
 
 The approved design references are in `references/`. The home mockup drives the layout, and the Great Blue Heron sighting mockup informs the visual style. The app bundles cropped artwork and a heron mark derived from the home mockup. **Spot a Bird** and **Import photo** sit above the round card. Home shows an Arizona starter guide with three field photos until the first save, then previews up to three recent sightings. Round records live in **Journal**, and backup and beta feedback are in **Settings**.
 
+## 2.0 course wildlife guide QA
+
+In build 70, open **Journal → Course Passport**, choose a course, then tap **Wildlife Guide**.
+
+1. Save two named photos of the same species at one course. Save a different named bird there and another at a second course. Check that each course shows its own birds alphabetically, with a single row and the correct count for repeated species.
+2. In airplane mode, open a species and check its photos, dates, and saved holes. Open a photo to view its original sighting. Rename a bird, change its course, or delete it and verify the guide reflects the edit.
+3. Open a course with only unnamed sightings or a completed round and check the empty state. Free Roam sightings and unnamed photos stay available in their existing collection views.
+
+The guide uses sightings saved on the device. Community reports are a separate part of the course wildlife milestone.
+
 ## 2.0 What’s New QA
 
 Run build 69 over an existing install that has opened Featherway before. The first launch should show the splash followed by **What’s New in 2.0**, with the Arizona guides, scorecards, and Free Roam. Dismiss with **Continue**, then close and relaunch to confirm it stays dismissed. Use a fresh simulator install to check the first-time greeting and swipe-to-dismiss behavior.
