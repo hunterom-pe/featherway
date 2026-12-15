@@ -23,6 +23,7 @@ DEFINE SCHEMA
         "___recordID" REFERENCE QUERYABLE,
         "___createTime" TIMESTAMP SORTABLE,
         postID STRING QUERYABLE,
+        reason STRING,
         GRANT CREATE TO "_icloud",
         GRANT READ TO "_creator"
     );

@@ -4,8 +4,15 @@ import SwiftUI
 struct FeatherwayApp: App {
     var body: some Scene {
         WindowGroup {
-            FeatherwayRootView()
-                .preferredColorScheme(.light)
+            #if DEBUG
+            if ProcessInfo.processInfo.environment["FEATHERWAY_PRIVACY_CHECK"] == "1" {
+                CommunityPrivacyCheck()
+            } else {
+                FeatherwayRootView().preferredColorScheme(.light)
+            }
+            #else
+            FeatherwayRootView().preferredColorScheme(.light)
+            #endif
         }
     }
 }

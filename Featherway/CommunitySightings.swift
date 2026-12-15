@@ -1,5 +1,6 @@
 import SwiftUI
 import CloudKit
+import CryptoKit
 
 // Only catalog values cross the sharing boundary. Never serialize SightingDetails.
 struct CommunityObservation: Hashable {
@@ -92,12 +93,61 @@ private enum CommunityStore {
         return posts
     }
 
-    static func submission(_ item: CommunityObservation) -> CKRecord {
-        let record = CKRecord(recordType: "SightingSubmission")
+    // Keep the account identifier out of record names and fields. Different
+    // devices on the same account must agree on the same create-only record.
+    static func submission(_ item: CommunityObservation, account: String) -> CKRecord {
+        let components = [account, item.course, item.bird, String(item.month)]
+        let key = components.map { "\($0.utf8.count):\($0)" }.joined()
+        let digest = SHA256.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined()
+        let id = CKRecord.ID(recordName: "submission-v1-" + digest)
+        let record = CKRecord(recordType: "SightingSubmission", recordID: id)
         record["course"] = item.course
         record["bird"] = item.bird
         record["month"] = item.month
         return record
+    }
+
+    static func matches(_ stored: CKRecord, _ proposed: CKRecord) -> Bool {
+        stored.recordType == proposed.recordType && stored.recordID == proposed.recordID &&
+        (stored["course"] as? String) == (proposed["course"] as? String) &&
+        (stored["bird"] as? String) == (proposed["bird"] as? String) &&
+        (stored["month"] as? Int) == (proposed["month"] as? Int)
+    }
+
+    static func submit(_ item: CommunityObservation, container: CKContainer) async throws -> Bool {
+        let account = try await container.userRecordID()
+        let record = submission(item, account: account.recordName)
+        let database = container.publicCloudDatabase
+        return try await createOnce(record, fetch: {
+            try await database.record(for: record.recordID)
+        }, create: {
+            let response = try await database.modifyRecords(saving: [record], deleting: [],
+                                                           savePolicy: .ifServerRecordUnchanged, atomically: false)
+            guard let result = response.saveResults[record.recordID] else { throw CKError(.internalError) }
+            _ = try result.get()
+        })
+    }
+
+    static func createOnce(_ record: CKRecord, fetch: () async throws -> CKRecord,
+                           create: () async throws -> Void) async throws -> Bool {
+        // A retry may follow a successful save whose response never reached this device.
+        do {
+            let existing = try await fetch()
+            guard matches(existing, record) else { throw CKError(.permissionFailure) }
+            return false
+        } catch let error as CKError where error.code == .unknownItem {
+            // Only a missing record permits a create.
+        }
+        do {
+            try await create()
+            return true
+        } catch {
+            // Another device may have won the race. Never overwrite or assume success.
+            if let existing = try? await fetch(), matches(existing, record) {
+                return false
+            }
+            throw error
+        }
     }
 
     #if DEBUG
@@ -115,6 +165,19 @@ private enum CommunityStore {
     #endif
 }
 
+private enum ReportReason: String, CaseIterable {
+    case incorrect, sensitive, duplicate, other
+
+    var title: String {
+        switch self {
+        case .incorrect: "Incorrect bird or course"
+        case .sensitive: "Sensitive wildlife location"
+        case .duplicate: "Duplicate or spam"
+        case .other: "Other concern"
+        }
+    }
+}
+
 private enum CommunityFilters {
     static func hiddenIDs(_ data: Data) -> Set<String> {
         (try? JSONDecoder().decode(Set<String>.self, from: data)) ?? []
@@ -128,9 +191,10 @@ private enum CommunityFilters {
         raw.split(separator: ",").compactMap { UUID(uuidString: String($0)) }
     }
 
-    static func report(_ post: CommunityPost) -> CKRecord {
+    static func report(_ post: CommunityPost, reason: ReportReason) -> CKRecord {
         let record = CKRecord(recordType: "SightingReport")
         record["postID"] = post.id
+        record["reason"] = reason.rawValue
         return record
     }
 }
@@ -144,6 +208,7 @@ struct CommunitySightings: View {
     @State private var message: String?
     @State private var pending: CommunityObservation?
     @State private var sent: Set<CommunityObservation> = []
+    @State private var accountGeneration = UUID()
     @State private var reportTarget: CommunityPost?
     @State private var previewHidden = Data()
     @State private var previewBlocked = ""
@@ -210,7 +275,8 @@ struct CommunitySightings: View {
                     }
                 }
             }
-            let items = Set(choices()).subtracting(sent).sorted {
+            let available = Set(choices())
+            let items = available.subtracting(sent).sorted {
                 $0.month == $1.month ? $0.bird < $1.bird : $0.month > $1.month
             }
             if !items.isEmpty {
@@ -229,8 +295,10 @@ struct CommunitySightings: View {
                     }
                     Button("Cancel", role: .cancel) {}
                 } message: { item in
-                    Text("\(item.title)\n\(course)\nOnly these details may appear publicly after review. Photos, holes and notes stay private.")
+                    Text("\(item.title)\n\(course)\nOne submission per bird, course and month per iCloud account. Only these details may appear publicly after review. Photos, holes and notes stay private.")
                 }
+            } else if !available.isEmpty {
+                Text("All eligible sightings here have been submitted.").font(.footnote).foregroundStyle(.secondary)
             } else {
                 Text("No more sightings to share. Choose a recognized bird name and date when saving at this course.")
                     .font(.footnote).foregroundStyle(.secondary)
@@ -250,15 +318,24 @@ struct CommunitySightings: View {
             }
         }
         .disabled(busy)
-        .alert("Report and hide this sighting?", isPresented: Binding(
+        .onReceive(NotificationCenter.default.publisher(for: .CKAccountChanged)) { _ in
+            accountGeneration = UUID()
+            sent.removeAll()
+            pending = nil
+            reportTarget = nil
+            message = nil
+        }
+        .confirmationDialog("Why are you reporting this sighting?", isPresented: Binding(
             get: { reportTarget != nil }, set: { if !$0 { reportTarget = nil } }
-        ), presenting: reportTarget) { post in
-            Button("Report and hide", role: .destructive) { report(post) }
+        ), titleVisibility: .visible, presenting: reportTarget) { post in
+            ForEach(ReportReason.allCases, id: \.self) { reason in
+                Button(reason.title, role: .destructive) { report(post, reason: reason) }
+            }
             Button("Cancel", role: .cancel) {}
         } message: { post in
             Text(post.observation.title + "\n" + course + "\n" +
                  (CommunityStore.containerID == nil ? "Preview only. Nothing will be sent." :
-                    "Send the post ID for review and hide this sighting on this device. Your journal stays unchanged."))
+                    "Choosing a reason sends it with the post ID for review and hides this sighting on this device. Your journal stays unchanged."))
         }
     }
 
@@ -285,12 +362,20 @@ struct CommunitySightings: View {
 
     private func submit(_ item: CommunityObservation) {
         guard !busy, choices().contains(item), !sent.contains(item) else { return }
-        save(CommunityStore.submission(item), success: "Submitted for review.") { sent.insert(item) }
+        save { container in
+            let created = try await CommunityStore.submit(item, container: container)
+            return created ? "Submitted for review." : "Already submitted for this bird, course and month."
+        } completion: {
+            sent.insert(item)
+        }
     }
 
-    private func report(_ post: CommunityPost) {
+    private func report(_ post: CommunityPost, reason: ReportReason) {
         guard !busy else { return }
-        save(CommunityFilters.report(post), success: "Reported for review and hidden on this device.") {
+        save { container in
+            _ = try await container.publicCloudDatabase.save(CommunityFilters.report(post, reason: reason))
+            return "Reported for review and hidden on this device."
+        } completion: {
             if CommunityStore.containerID == nil {
                 previewHidden = CommunityFilters.hiding(post.id, in: previewHidden)
             } else {
@@ -299,7 +384,7 @@ struct CommunitySightings: View {
         }
     }
 
-    private func save(_ record: CKRecord, success: String, completion: @escaping () -> Void) {
+    private func save(_ operation: @escaping (CKContainer) async throws -> String, completion: @escaping () -> Void) {
         guard let id = CommunityStore.containerID else {
             #if DEBUG
             completion()
@@ -307,17 +392,77 @@ struct CommunitySightings: View {
             #endif
             return
         }
+        let generation = accountGeneration
         busy = true
         message = nil
         Task {
             defer { busy = false }
             do {
-                _ = try await CKContainer(identifier: id).publicCloudDatabase.save(record)
+                let success = try await operation(CKContainer(identifier: id))
+                guard generation == accountGeneration else { return }
                 completion()
                 message = success
             } catch {
+                guard generation == accountGeneration else { return }
                 message = CommunityStore.failure(error, sending: true)
             }
         }
     }
 }
+
+#if DEBUG
+// Explicit QA launches only. Read system metadata without displaying account or record IDs.
+struct CommunityPrivacyCheck: View {
+    @State private var summary = "Checking CloudKit access…"
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Development privacy check").font(.title2.bold())
+            Text(summary).font(.body.monospaced())
+        }
+        .padding()
+        .task {
+            summary = await Self.check()
+            #if targetEnvironment(simulator)
+            if let run = ProcessInfo.processInfo.environment["PrivacyRun"], UUID(uuidString: run) != nil {
+                try? summary.write(to: URL.cachesDirectory.appending(path: run), atomically: true, encoding: .utf8)
+            }
+            #endif
+        }
+    }
+
+    private static func check() async -> String {
+        let env = ProcessInfo.processInfo.environment
+        guard let name = Bundle.main.object(forInfoDictionaryKey: "FeatherwayCommunityContainer") as? String,
+              name == "iCloud.com.huntermade.featherway" else { return "Missing development container" }
+        let container = CKContainer(identifier: name)
+        let database = container.publicCloudDatabase
+        var results: [String] = []
+        do {
+            switch try await container.accountStatus() {
+            case .available: results.append("Signed in")
+            case .noAccount: results.append("Signed out")
+            default: return "Account status unavailable"
+            }
+            for type in ["ApprovedSighting", "SightingSubmission", "SightingReport"] {
+                guard let key = env[type], !key.isEmpty else { return "Missing fixture for " + type }
+                let id = CKRecord.ID(recordName: key)
+                do {
+                    let response = try await database.records(for: [id], desiredKeys: [])
+                    guard let result = response[id] else { return "No response for " + type }
+                    let record = try result.get()
+                    results.append(type + (record.recordType == type ? " readable" : " wrong fixture"))
+                } catch let error as CKError {
+                    switch error.code {
+                    case .permissionFailure: results.append(type + " denied")
+                    case .unknownItem: results.append(type + " not visible")
+                    case .notAuthenticated: results.append(type + " authentication required")
+                    default: results.append(type + " inconclusive (CK \(error.errorCode))")
+                    }
+                }
+            }
+        } catch { return "Account check failed" }
+        return results.joined(separator: "\n")
+    }
+}
+#endif
