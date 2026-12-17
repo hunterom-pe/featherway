@@ -4,6 +4,10 @@ The production schema was deployed and checked against Development on December 1
 
 Open Journal → Course Passport → a course with a bundled scorecard → Wildlife Guide. Personal birds work offline. Manual courses without a catalog match remain personal. Viewing or refreshing the feed sends the selected course. Submissions require confirmation. Reporting sends the approved record identifier and a selected reason. Blocking stays on this device. A submission combines sightings of the same species in the same calendar month. New submissions use a deterministic record name derived from the container user ID, catalog course, bird and Gregorian year/month. The app checks the existing record and only attempts a create after a missing-record response. This protects retries across launches and devices for the same account while the record exists. It does not merge pre-74 random IDs, enforce quotas against modified clients, or prevent a repeat after the queue record is removed. Moderators still check duplicates.
 
+## Moderator on Mac
+
+Use [Featherway Review](Moderation/README.md) for practice and setup. Verify access with known records in Development before using Production. The helper is separate from build 77. Use a single private register. Avoid approving the same queue through both the helper and the console.
+
 ## TestFlight with two people · pending
 
 1. Use build 77 on two iPhones with separate iCloud accounts. Keep credentials on each device. TestFlight writes to Production. Use a genuine observation at a supported course and get the submitter’s consent before publishing. Keep fictional fixtures in Development.
